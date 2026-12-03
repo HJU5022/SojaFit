@@ -468,6 +468,22 @@ def evaluation_decision(request_body: dict, *, timeout: float = 45.0, opener=Non
 _figure_image = ContextVar('figure_image', default=None)
 
 
+def _require_all_fields(schema: dict) -> dict:
+    """JSON Schema의 모든 객체(중첩 · $defs 포함)에서 모든 칸을 required로 만든다. 빼도 되던 칸은 null이나 기본값을 직접 쓰게 된다."""
+    children = list((schema.get("$defs") or {}).values())
+    if isinstance(schema.get("properties"), dict):
+        schema["required"] = list(schema["properties"])
+        children += schema["properties"].values()
+    for key in ("anyOf", "oneOf", "allOf"):
+        children += schema.get(key) or []
+    if isinstance(schema.get("items"), dict):
+        children.append(schema["items"])
+    for child in children:
+        if isinstance(child, dict):
+            _require_all_fields(child)
+    return schema
+
+
 def _api_call(system: str, user: str, schema: type[BaseModel]) -> BaseModel:
     """API 공급자(LLM_PROVIDER가 openrouter면 OpenRouter, anthropic이면 Anthropic 직접)에 구조화 출력을 요청하고 schema 객체로 돌려준다."""
     # [왜] with_structured_output(schema)는 Pydantic 모델을 JSON Schema로 바꿔 response_format(json_schema)으로 보내고,
@@ -485,8 +501,16 @@ def _api_call(system: str, user: str, schema: type[BaseModel]) -> BaseModel:
         timeout = budget.reserve(system + user + json.dumps(schema.model_json_schema()) + image_reservation,
                                  output_tokens=budget.max_tokens, model=name)
         options.update(max_tokens=budget.max_tokens, timeout=timeout)
-    # [왜] Anthropic은 json_schema 방식(output_config.format)으로 받는다. LangChain 기본값(도구 강제 호출)은 Sonnet 5.5가 400을 낸다
-    structured = model.with_structured_output(schema, method="json_schema") if anthropic_direct else model.with_structured_output(schema)
+    if anthropic_direct:
+        from anthropic import transform_schema
+        from langchain_core.output_parsers import PydanticOutputParser
+        # [왜] Anthropic은 json_schema 방식(output_config.format)으로 받는다. LangChain 기본값(도구 강제 호출)은 Sonnet 5.5가 400을 낸다
+        # [왜] 모든 칸을 필수로 보낸다. OpenRouter 경로는 OpenAI SDK가 strict 변환으로 모든 칸을 필수로 보냈는데, Pydantic 그대로면 기본값이 있는
+        #      칸(Plan.tasks 등)을 모델이 빼고 답해 검증에 3번 걸렸다(12-03 v3-01 사전 점검 실측). transform_schema는 Anthropic이 못 받는 제약을 설명으로 옮긴다
+        output_format = {"type": "json_schema", "schema": transform_schema(_require_all_fields(schema.model_json_schema()))}
+        structured = model.bind(output_config={"format": output_format}) | PydanticOutputParser(pydantic_object=schema)
+    else:
+        structured = model.with_structured_output(schema)
     system_content = system
     if name in (langfuse_prompts.HAIKU, langfuse_prompts.SONNET):
         # [왜] 노드마다 고정 지시문(system)이 길어 매번 새로 읽히면 입력 비용이 든다. Anthropic 프롬프트 캐싱(cache_control, OpenRouter도 그대로 전달)으로

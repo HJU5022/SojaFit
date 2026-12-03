@@ -770,3 +770,25 @@ def test_anthropic_cost_follows_official_rates_through_the_real_usage_path(monke
                                                     "input_token_details": {"cache_read": 1000}}) == pytest.approx(1000 * 0.10e-6)
     assert llm.anthropic_cost(HAIKU, {"input_tokens": 1, "output_tokens": 1}) is None  # OpenRouter 이름은 계산하지 않는다(보고값만 쓴다)
     assert llm.anthropic_cost("claude-haiku-5-5", {"input_tokens": 100001, "output_tokens": 1}) is None  # 가격 구간이 바뀌는 입력은 짐작하지 않는다
+
+
+class _Item(BaseModel):
+    goal: str
+    parts: list[str] = []
+
+
+class _PlanLike(BaseModel):
+    next: str
+    tasks: list[_Item] = []
+    reason: str | None = None
+
+
+def test_anthropic_path_sends_every_field_as_required_like_the_openrouter_strict_schema(monkeypatch):
+    """기본값이 있는 칸도 필수로 보낸다. 빼도 되게 보내면 모델이 Plan.tasks를 빼고 답해 검증에 3번 걸렸다(12-03 v3-01 사전 점검)."""
+    from openai.lib._parsing._completions import type_to_response_format_param
+    payloads = _anthropic_direct(monkeypatch, answer='{"next": "tasks", "tasks": [{"goal": "g", "parts": []}], "reason": null}')
+    assert llm.node_chat("supervisor", "sys", "q", _PlanLike) == _PlanLike(next="tasks", tasks=[_Item(goal="g")])
+    sent = payloads[0]["output_config"]["format"]["schema"]
+    assert sent["required"] == ["next", "tasks", "reason"] and sent["$defs"]["_Item"]["required"] == ["goal", "parts"]
+    strict = type_to_response_format_param(_PlanLike)["json_schema"]["schema"]  # 예전 OpenRouter 경로가 보낸 모양
+    assert sent["required"] == strict["required"] and sent["$defs"]["_Item"]["required"] == strict["$defs"]["_Item"]["required"]
