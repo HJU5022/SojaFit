@@ -254,7 +254,7 @@ SojaFit (proj3-b)
 │   └── mcp_skill/          <- 가산: RAG 검색을 노출하는 MCP 서버와 도메인 Skill
 │       ├── MCP_SKILL.md    <- 폴더 설명
 │       ├── mcp_server/
-│       │   └── server.py   <- FastMCP stdio 도구 6종: 코퍼스 검색·문서 조회·웹 후보·PDF 무결성·회로 조회·코퍼스 확인
+│       │   └── server.py   <- FastMCP stdio 도구 2종: 코퍼스 검색·코퍼스 확인
 │       └── skills/
 │           └── SKILL.md    <- 다이오드 정격 해석·회로 연결 설명 지침. use_skill을 켠 생성 호출만 시스템 프롬프트에 붙임 (고정: 코드가 경로를 읽음)
 │
@@ -650,7 +650,7 @@ SojaFit (proj3-b)
 │   │   ├── test_input_surfaces.py <- 입력 위치별 파서·모델 노출·위험 출력 기록 무료 검사
 │   │   ├── test_supervisor_guard_injection.py <- 가드 실측 실행기의 코퍼스 도달 경로 · 켬/끔 짝 · 무호출 계획 무료 검사
 │   │   └── test_saved_defense_replay.py <- 저장된 C2·정상군 응답의 무료 재생·수정 후 차단 회귀 기준
-│   ├── mcp_skill/          <- MCP 서버 도구 6종(오프라인, 외부 호출 0회)
+│   ├── mcp_skill/          <- MCP 서버 도구 2종(오프라인, 외부 호출 0회)
 │   │   ├── MCP_SKILL.md    <- 폴더 설명
 │   │   └── test_mcp_server.py  <- 코퍼스 검색·문서 조회·웹 후보·PDF 무결성·회로 조회·코퍼스 확인의 수용 기준(SPEC 8.7)
 │   ├── judge/              <- 판정 코드 시험. 판정 코드와 같은 PR에서 넣음
@@ -816,7 +816,7 @@ SojaFit (proj3-b)
     │   │   ├── sojafit-domain-jobs-2026-11-12.md  <- 도메인 유사 분야 채용 공고 72건
     │   │   └── demand-evidence-pricing-2026-11-16.md  <- 수요 근거와 유사 서비스 공개 가격(심태현 조사)
     │   ├── mcp/            <- MCP 검색 도구 · 웹 검색 공급자 · 도메인 Skill 조사
-    │   │   ├── mcp-tool-implementation-plan.md  <- MCP 서버 도구 6종: 계약, 사용처, 구현 상태
+    │   │   ├── mcp-tool-implementation-plan.md  <- MCP 서버 도구 6종: 계약, 사용처, 구현 상태(이력, 4종은 12-03에 지움)
     │   │   ├── mcp-tool-contract-review.md  <- MCP 검색 도구와 LangGraph 검색기의 연결 계약
     │   │   ├── mcp-tool-candidates-draft.md  <- MCP 도구 후보와 웹 검색 공급자 후보 조사
     │   │   ├── mcp-docling-verification-2026-11-03.md  <- 저장소 PDF 표본 대조 기록

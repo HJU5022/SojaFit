@@ -427,7 +427,7 @@ D4 v2 단일 그래프(비교 기준선)는 2026-11-26에 지웠다. 노드 표�
 
 ### MCP 도구 선택 프롬프트
 
-- Langfuse에 `sojafit/tool-use` chat prompt(등록 번호 1)가 있다. 도구 5종 기준으로 썼고(지금 도구는 6종, 계약은 [mcp-search-tools.md](docs/specs/mcp-search-tools.md)), 로컬 원본 파일과 읽는 코드는 없으며 그래프에 연결하지 않는다. 등록 이력은 [PROMPTS.md 변경표](backend/prompts/PROMPTS.md).
+- Langfuse에 `sojafit/tool-use` chat prompt(등록 번호 1)가 있다. 도구 5종 기준으로 썼고(지금 도구는 2종, 계약은 [mcp-search-tools.md](docs/specs/mcp-search-tools.md)), 로컬 원본 파일과 읽는 코드는 없으며 그래프에 연결하지 않는다. 등록 이력은 [PROMPTS.md 변경표](backend/prompts/PROMPTS.md).
 - 모의 입력으로 도구 이름·인자·결과 해석을 개발 확인하며 도구 실행 성공, 웹/PDF 내용 검증, 동결 평가 점수로 보고하지 않는다.
 
 ### Skill 비교용 순차 실행기
@@ -444,9 +444,9 @@ D4 v2 단일 그래프(비교 기준선)는 2026-11-26에 지웠다. 노드 표�
 - 임베딩: 현재 서비스 코드는 `voyage-4-large` 1024차원을 사용한다(사전 등록 #25, ADR 0004 갱신 2026-11-03). 이전 `text-embedding-3-small` 1536차원 행은 복구·과거 비교용으로 같은 표에 둘 수 있고, `db/008_multi_dim_embeddings.sql`은 모델별 차원을 함께 담는 차원 없는 `halfvec` 열을 만든다. 과거 후보 비교 계획과 결과는 `docs/experiments/`·`docs/research/`의 이력으로 보존한다.
 - 코퍼스는 용량 때문에 줄이지 않고 원본 13분류·1,360문서와 평가 회로 5종을 그대로 둔다([ADR 0005](docs/adr/0005-supabase-한-프로젝트와-halfvec-코퍼스.md)). 분류별 사본 도구 `subset.py`는 수동 실행용으로만 두며 서비스·초기화·적재에서 호출하지 않는다. 절차는 `docs/experiments/corpus-storage-budget.md`를 따른다.
 - 검색: BM25(상위 50)와 dense(`voyage-4-large` 1024차원 코사인 정확 검색, 상위 50. 허용 청크가 3,200장보다 많으면 1비트 Hamming 거리로 3,200장을 먼저 거른 뒤 그 안에서 정확 코사인, 사전 등록 #27, [EVAL_REPORT.md](EVAL_REPORT.md) 3절 5행)를 RRF(k=60)로 합치고, 합친 후보 전부를 Voyage `rerank-3`로 다시 세워 상위 k개를 돌려준다. 표지 청크(`page_number` 없음)는 언제나 뺀다. 품번 필터(`parts`)는 검색 인자로 받으며(`evals/guides/preregister.md` #6), 질문·넷리스트에서 품번을 뽑아 `parts`로 넘기는 일은 에이전트가 한다(뽑는 규칙의 명세는 9절). 첫 검색부터 재작성 노드가 만든 검색어로 찾는다. 근거는 사전 등록 #25(시험 분할 38문항 쪽 Recall@5 0.579 → 0.908)이고 ADR 0004 갱신 2026-11-03에 적었다.
-- 증분 코퍼스는 ADR 0007의 목표 구조이지만 현재 서비스에는 새 문서 다운로드·검증·격리·`retired_at` 처리와 검색 편입 자동화가 없다. 현재 MCP 웹 도구는 TSC 공식 도메인의 미검증 URL 후보만 반환한다.
+- 증분 코퍼스는 ADR 0007의 목표 구조이지만 현재 서비스에는 새 문서 다운로드·검증·격리·`retired_at` 처리와 검색 편입 자동화가 없다.
 - 평가(G5)는 저장소에 고정된 코퍼스 계약과 실시간 조회를 끈 조건으로 실행한다. 증분 코퍼스 재평가는 아직 구현되지 않았다.
-- 회사별 데이터시트: 검색 코퍼스와 MCP 웹 후보 도구는 TSC 범위다. 공식 제조사 일곱 곳(TSC · TI · ST · ADI · onsemi · Infineon · Vishay)의 PDF는 답할 때 받아 메모리에서만 검증해 2등급 근거로 쓰고(2절 "근거가 없을 때"), 코퍼스 저장 · 검색 편입은 하지 않는다(ADR 0007의 증분 코퍼스는 목표 구조로만 남음). 재배포 · 자동 수집을 금지하는 회사 가운데 일곱 곳에 드는 TI · ST · Vishay도 이 메모리 인용만 하고, 나머지는 데이터시트 링크만 보여 준다(1절 "하지 않는 것").
+- 회사별 데이터시트: 검색 코퍼스는 TSC 범위다. 공식 제조사 일곱 곳(TSC · TI · ST · ADI · onsemi · Infineon · Vishay)의 PDF는 답할 때 받아 메모리에서만 검증해 2등급 근거로 쓰고(2절 "근거가 없을 때"), 코퍼스 저장 · 검색 편입은 하지 않는다(ADR 0007의 증분 코퍼스는 목표 구조로만 남음). 재배포 · 자동 수집을 금지하는 회사 가운데 일곱 곳에 드는 TI · ST · Vishay도 이 메모리 인용만 하고, 나머지는 데이터시트 링크만 보여 준다(1절 "하지 않는 것").
 - 저장: 초기 스키마 `002`는 과거 `vector(1536)`을 만들지만 새 DB에서 뒤이어 실행되는 `008_multi_dim_embeddings.sql`은 차원 없는 `halfvec`으로 전환한다. 현재 Voyage 적재기는 이 `halfvec` 열을 요구하고 검색 시 1024차원 vector로 변환해 정확 거리를 계산한다. `RAG_VECTOR_TYPE` 설정은 연결한 DB 열 형식과 맞아야 하며, 기존 DB에 `008`이 실제 적용됐는지는 대상 DB에서 별도로 확인한다. `retrieve.py`는 `DATABASE_URL` 하나로 dense 검색과 본문 조회를 하고 평가 실행은 Supabase에 체크포인트를 쓰지 않는다.
 - 공개 문서: Wikipedia 다이오드 분류, SparkFun Learn, KiCad 문서와 심볼 라이브러리
 - 평가·시연용 회로: `data/circuits/catalog.json`의 회로 15개(`data/circuits/collected/` 아래)
@@ -606,15 +606,8 @@ D4 v2 단일 그래프(비교 기준선)는 2026-11-26에 지웠다. 노드 표�
 
 ### 8.7 MCP 검색 도구 1차
 
-- GIVEN MCP 서버, WHEN 도구 목록을 조회하면, THEN 코퍼스 검색과 TSC 공식 웹 문서 후보 검색 도구를 제공한다.
-- GIVEN 데모 모드 또는 외부 검색 미허용, WHEN 웹 후보 검색을 요청하면, THEN 외부 호출 없이 disabled를 반환한다.
-- GIVEN 실시간 검색 명시 허용과 EXA_API_KEY, WHEN Exa 검색이 성공하면, THEN HTTPS TSC 공식 도메인 URL만 미검증 후보로 반환한다.
-- GIVEN 키 누락 또는 외부 검색 실패, WHEN 웹 후보 검색을 요청하면, THEN 키·오류 본문을 노출하지 않고 각각 missing_key 또는 unavailable을 반환하며 재시도하지 않는다.
+- GIVEN MCP 서버, WHEN 도구 목록을 조회하면, THEN 코퍼스 검색(`search_corpus`)과 코퍼스 확인(`check_corpus`) 도구 2개를 제공한다. 서비스가 부르지 않던 데모 도구 4종(TSC 웹 후보 · PDF 무결성 · 회로 조회 · 문서 조회)은 2026-12-03에 지웠다(계약은 로컬 태그 `freeze-2026-11-22`의 이 절).
 - GIVEN 분석 중 Exa 검색 호출 실패(402 · 429 · 시간 초과 · HTTP 오류), WHEN 답을 돌려주면, THEN 검색 결과는 빈 목록이고(재시도 · 재계획은 그대로) 답에 웹 근거([W] · [R])가 없으면 그 실행의 공개 결과에 `web_search_unavailable: true`를 실어 화면이 답 위에 "웹 검색을 잠시 쓸 수 없어 등록된 자료로만 답했어요."를 보인다. run 기록에도 저장해 다시 읽어도 보인다. 공식 PDF 받기 · 미리 받기 실패는 넣지 않는다(`backend/services/exa.py` `request_scope`).
-- GIVEN 공개 TSC 목록의 출처와 문서명이 확인되지 않는 문서 ID, WHEN 웹 검색하면, THEN 외부 호출 없이 unverified를 반환한다. 사용자 자유 문장은 전송하지 않는다.
-- GIVEN 로컬 TSC 표본 PDF의 문서 ID, WHEN MCP 무결성 도구를 호출하면, THEN PDF 서명·바이트 크기·SHA-256을 manifest와 대조하고 내용 검증은 완료하지 않았다고 표시한다.
-- GIVEN 공개 예제 회로 ID와 부품 기호, WHEN MCP 회로 정보 도구를 호출하면, THEN 고정 카탈로그의 connections.json에서 해당 부품 주변 정보를 반환한다. 임의 파일 경로는 받지 않는다.
-- GIVEN 코퍼스 manifest에 기록된 문서 ID, WHEN MCP 문서 조회 도구를 호출하면, THEN 해당 출처·개정 메타데이터와 PDF 미검증 표시를 반환한다. 없는 문서와 manifest 읽기 실패는 구분한다.
 - GIVEN 품번 · 개정 코드 목록, WHEN MCP 코퍼스 확인 도구(`check_corpus`)를 호출하면, THEN 각 이름이 코퍼스에 있는지 있음/없음만 반환한다(판단하지 않는다). 품번은 대소문자를 가리지 않고, 목록은 20개 이하 · 이름은 100자 이하만 받는다.
 - 부품 사양 표(`part_specifications`)를 읽던 MCP 사양 도구 2종(`get_part_specs` · `find_parts_by_specs`)은 없다(ADR 0016). 판정 값 · 후보 찾기는 서비스와 평가 실행기 모두 카드에서 읽는 `card_specs.default_specs()` · `card_find.default_find()`를 쓴다(3절).
 - GIVEN 숫자 조건 목록(`code`, `slot` min|typ|max, `gte`·`lte`, SI 단위)과 선택한 분류·패키지, 원래 부품의 패키지 목록(`original_packages`)·분류(`original_category`), WHEN 카드 찾기(`card_find.default_find()`가 돌려주는 find)를 부르면, THEN 조건마다 그 품번의 행 하나 이상이 채우는 품번을 모두 줄 세운 뒤 최대 `limit`(기본 50)개 반환하고 각 품번에 채운 행·인용·분류·패키지를 붙인다. 순서는 원래 부품과 같은 패키지 → 같은 분류 → 기준에 가까운 것(조건마다 값/기준, 이하 조건은 기준/값을 내고 그중 가장 큰 비율이 작은 것) → 품번 순이다(8.3 찾기 순위). 원래 부품의 두 값은 순서에만 쓰고 거르지 않는다. 판정은 하지 않는다(지킬 것 7).

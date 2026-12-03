@@ -12,7 +12,7 @@
   - [sojafit-domain-jobs-2026-11-12.md](market/sojafit-domain-jobs-2026-11-12.md) — 도메인 유사 분야 채용 공고 72건(2026-11-12 기준): 역할·후보 그룹, 공고 링크, 분야별 한계
   - [demand-evidence-pricing-2026-11-16.md](market/demand-evidence-pricing-2026-11-16.md) — 수요 근거(채용공고·공시·도입 금액·단종정보 도구 구매계약)와 유사 서비스 공개 가격(심태현 조사, 2026-11-16). 간접 근거이며 SojaFit 구매 수요의 직접 입증은 아님
 - `mcp/` — MCP 검색 도구 · 웹 검색 공급자 · 도메인 Skill 조사(11-03 전후)
-  - [mcp-tool-implementation-plan.md](mcp/mcp-tool-implementation-plan.md) — MCP 서버 도구 6종: 계약, 사용처, 구현 상태
+  - [mcp-tool-implementation-plan.md](mcp/mcp-tool-implementation-plan.md) — MCP 서버 도구 6종: 계약, 사용처, 구현 상태(이력, 4종은 12-03에 지움)
   - [mcp-tool-contract-review.md](mcp/mcp-tool-contract-review.md) — MCP 검색 도구와 LangGraph 검색기의 연결 계약
   - [mcp-tool-candidates-draft.md](mcp/mcp-tool-candidates-draft.md) — MCP 도구 후보와 웹 검색 공급자 후보 조사, 비교 실측 해석
   - [mcp-docling-verification-2026-11-03.md](mcp/mcp-docling-verification-2026-11-03.md) — 저장소 PDF 3건의 Docling·pdfplumber 표본 대조와 한계
