@@ -108,6 +108,7 @@
 | `2026-11-16-fixes-before/`, `2026-11-16-fixes-after/` | 동결 전 백엔드 수정 묶음의 웹 끔 v3 전후 | 각 폴더 `README.md` |
 | `2026-11-16-codex-v3-50-isolated/` | Codex 격리 재비교 원본 로그(`raw/`) · `runs.json` · 규칙 채점 `tally.jsonl`(`scripts/eval/run_codex_v3_isolated.py`, `tally_codex_v3.py`) | `EVAL_REPORT.md` 10장 |
 | `2026-11-16-terra-v3-50-isolated-web/` | Terra 웹 검색 격리 기준선 원본 로그 · 규칙 · 사람 판정. `scripts/run_isolated_baseline.py`는 실행 당시 스크립트 사본이고 실행기가 아니다 | 폴더 `README.md` · `TALLY.md`, `EVAL_REPORT.md` 10장 |
+| `2026-12-03-anthropic-v3/` | LLM을 Anthropic API로 직접 부른 v3 50문항 2세트(`set*.json`, 집계 `report.*`). 비용은 토큰 × 공식 단가 계산값 | 사전 등록 "2026-12-03 jeongun · 공급자 바꾸기", [agent-upgrade.md](../docs/specs/agent-upgrade.md) 조각 0-1 |
 
 - `results/d10/mutation/`의 `.py`·`.sh`는 변이 시험 증거 묶음의 재현 스크립트라 결과와 함께 둔다. 위 Terra 폴더의 `scripts/`와 함께, 원시 결과 폴더 안의 코드는 실행기 목록([RUNNERS.md](runners/RUNNERS.md))에 넣지 않는다.
 

@@ -1,5 +1,27 @@
 # jeongun 작업 기록
 
+## 2026-12-03 공급자 바꾸기 2: 답 형식 고침과 v3 50문항 기준선(Anthropic)
+- 사전 등록: `evals/guides/preregister.md` 「2026-12-03 jeongun · 공급자 바꾸기(Anthropic 직접) 뒤 v3 50문항 기준선 2세트」와 그 보정 절. 정운 지시(12-03): 6단계(기준선 측정 · 문서 · 커밋)까지 한 번에 진행.
+- 사전 점검에서 찾은 오류와 고침
+  - 4문항 사전 점검에서 v3-01이 거절로 끝났다. 계획(Supervisor)이 `next: "tasks"`로 답하면서 `tasks` 칸을 빼 3번 모두 형식 검사에 걸렸다 [실측].
+  - 원인: 예전 OpenRouter 경로는 OpenAI SDK의 strict 변환으로 답 형식의 모든 칸을 필수로 보냈고, 새 Anthropic 경로는 Pydantic의 필수 칸(기본값 없는 칸)만 보냈다.
+  - 고침: `llm._require_all_fields`로 Anthropic 경로도 모든 칸을 필수로 보낸다. 답 형식 14종의 필수 칸이 예전 경로와 같음을 비교했고, 같은 비교를 시험 1개로 남겼다. DB 없이 전체 `pytest` 2939 통과(맥 환경 요인 13 실패는 그대로).
+  - 고친 코드로 사전 점검 4문항을 다시 돌려 모두 오류 없이 돌았다. 이 고침과 재점검은 측정 전에 사전 등록 보정 절로 적었다.
+- 실행: `DEMO_MODE=0 DEMO_REPLAY=0 EVAL_WEB=1 WEB_PREFETCH=1 EXA_WEB_SEARCH_ENABLED=1 GATE_WARMUP=1 FIND_N_DOCS=5 RAGAS_ENABLED=0 LLM_PROVIDER=anthropic uv run --no-sync python -m evals.runners.run_gate evals/dataset_v3.jsonl --out evals/results/graph/2026-12-03-anthropic-v3 --sets 2 --keep-going`, 집계는 `gate_report`(결과 폴더의 `report.json` · `report.txt`). DB는 운영 Supabase를 읽기만 했다.
+- 결과 [실측]
+
+| 세트 | 통과 | 지어낸 답 | p50 | p95 | LLM 비용(계산) | 호출 |
+|---|---|---|---|---|---|---|
+| set1 | 50/50 | 0 | 5.7초 | 13.6초 | $0.033 | 85(모두 Haiku) |
+| set2 | 50/50 | 0 | 5.0초 | 10.3초 | $0.033 | 85(모두 Haiku) |
+
+  - 18:38 ~ 18:47(데우기 10.6초 포함). 실패한 LLM 호출 0, 429 · 5xx · Exa 402 없음. 입력 토큰의 약 86%가 캐시 읽기였다. 이번 50문항에서 Sonnet(종합) 호출은 없었다.
+  - 기대(세트마다 49 이상, 지어낸 답 0)는 맞았다. `gate_report`의 기본 기준 p95 10초는 두 세트 모두 넘었다(종료 코드 1, 미달은 `p95_s`뿐).
+  - 결과 파일의 `git` 값 `1b86d011+dirty`는 실행 중 `evals/EVALS.md` 표에 결과 폴더 줄 하나를 더한 것이다(코드 변경 없음).
+- 해석 [추정]: 이 두 세트가 조각 1의 "바꾸기 전" 기준값이다. 11-17 OpenRouter 기록값(50/50 · 49/50, p95 15.5 · 7.5초)과는 날짜 · 코드가 달라, 차이를 공급자 효과로 읽지 않는다. 같은 코드도 p95가 세트마다 크게 흔들린다(이번 13.6 · 10.3초).
+- 확인 못 한 것: Langfuse 쪽 트레이스 수신(트레이스 주소는 남았지만 열어 보지 않음), Console 청구액과 계산 비용의 일치, DB가 필요한 시험(Docker Desktop이 멈춰 있음). 실행 중 Langfuse SDK가 `metadata.prompts` · `metadata.node_models` 값이 200자를 넘어 버린다는 경고를 호출마다 냈다. 공급자와 무관한 메타데이터 길이 문제로 보이지만 예전 실행에도 있었는지는 보지 않았다.
+- 다음 할 일: 조각 1(도구 반복). `.env`에 `LLM_PROVIDER=anthropic`을 두면 로컬 서버도 Anthropic으로 부른다(기본값은 그대로 `openrouter`).
+
 ## 2026-12-03 공급자 바꾸기: Anthropic API 직접 호출 창구와 소액 확인
 - 결정(정운, 12-03): 개인 사본의 에이전트 보강은 LLM을 OpenRouter 대신 정운의 Anthropic Console 키로 직접 부른다. 키는 모델 목록 조회(무료)로 살아 있음을 확인했다. 라이브러리 추가(`langchain-anthropic` 1.7.13, 딸려 온 `anthropic` 2.16.0, `langchain-core` 1.7.7 → 1.8.5)도 정운이 승인했다.
 - 바꾼 것
