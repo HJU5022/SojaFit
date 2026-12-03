@@ -1,5 +1,19 @@
 # jeongun 작업 기록
 
+## 2026-12-03 조각 0 마무리: MCP 데모 도구 · 일회성 스크립트 · 옛 증분 SQL을 지움
+- 결정(정운, 12-03): 쓰지 않는 코드와 남은 정리 후보(일회성 스크립트 · `db/legacy` · 제출물)를 지우고 개인 저장소에 올린다. 제출물은 범위를 다시 묻기로 하고 이번에는 손대지 않았다(아래).
+- 앞 기록의 CI 결과 [실측]: `1e2960a8`(표 설명 누락 고침)의 개인 저장소 CI가 처음으로 모두 통과했다(실행 47057297142, 파이썬 3156 통과 · 32 건너뜀).
+- 바꾼 것(커밋 3개, 묶음마다 하나)
+  - MCP 데모 도구 4개(`search_tsc_web` · `verify_tsc_pdf` · `get_circuit_info` · `get_corpus_document`): `server.py`에서 지우고 남은 도구는 `search_corpus` · `check_corpus` 2개다. 시험은 그 4개 몫만 빼고 도구 목록 기대값을 2개로 바꿨다. SPEC 8.7(지운 도구의 AC 7줄, 웹 후보 도구 언급 2곳), `mcp-search-tools.md`(2개 기준으로 다시 씀), `MCP_SKILL.md` 둘, `SOJAFIT.md` 트리, `SPECS.md`, `GRAPH.md`, `PROMPTS.md` 변경표의 "현재 6종"을 맞췄다. `PROMPTS.md`는 프롬프트 해시에서 빠지는 파일이라 해시는 그대로다. `mcp-tool-implementation-plan.md`는 상태를 "이력"으로 바꿨다.
+  - 일회성 스크립트 5개(`scripts/auth/measure_scrypt_concurrent.py`, `scripts/eval/import_human_review.py`와 그 시험, `scripts/hf_jobs/` 폴더, `scripts/smoke/verify_external_schematics.py`): 호출처를 찾아 보니 `hf_data.py`는 `run_retrieval_layers.py`의 주석과 문법만 보는 시험에서만 불렸다. 그 시험의 대상 목록에서 두 파일을 뺐다. 결과 파일(`scripts/results/**`)은 근거라 그대로 둔다.
+  - 옛 증분 SQL `db/legacy/`(21개)와 그것만 읽던 검증 스크립트 `scripts/db/verify_chain/` · `scripts/db/verify_redesign/`: SPEC이 가리키던 옛 파일 4곳은 지금 정의가 있는 `db/020_service_baseline.sql`로 바꿨다(청소 함수 · 토큰 표가 기준선에 있음을 확인). `db/migrations/`는 그대로 두고, 되돌리기 SQL 머리에 "`db/legacy/`는 로컬 태그 `freeze-2026-11-22`에서 꺼낸다" 한 줄과 `MIGRATIONS.md`에 지운 날을 적었다.
+  - 날짜가 붙은 조사 문서(`docs/research/**`) · 작업 기록 · ADR 본문 · 결과 파일은 고치지 않았다(그때의 기록).
+- 확인 [실측]
+  - 일회용 `postgres:17-alpine`(CI와 같은 스키마 적용)으로 전체 `uv run pytest -q`: 3097 통과, 13 실패, 32 건너뜀. 실패 13개는 맥 환경 요인인 `tests/projects/test_schematic_render.py`다. 합계가 3188 → 3142로 46개 줄었고, 바뀐 시험 파일 셋의 시험 수가 74 → 28개로 같은 만큼 줄었다.
+  - `tests/repo` 통과, `freeze.py --check` "동결 이후 바뀐 파일: 없음". 지운 경로를 저장소 전체에서 다시 찾아, 남은 것은 위 "고치지 않은 것"과 지운 날을 적은 안내 줄뿐이다.
+- 확인 못 한 것: 화면은 바꾸지 않아 화면 시험은 돌리지 않았다. 유료 평가는 돌리지 않았다(서비스가 부르는 함수는 바꾸지 않음).
+- 남은 것: 제출물(`docs/deliverables/`)은 README · GATES · EVAL_REPORT · ADR · 화면 주석이 링크하고, 조원 포트폴리오와 시연 영상 · 발표 자료가 들어 있어 어디까지 지울지 정운이 정한다.
+
 ## 2026-12-03 개인 저장소 CI 2번(표 설명 누락) 고침
 - 원인 [실측]: 11-17 병합 `1f31913e`가 `db/036_thread_continuations.sql`을 더했으나 `scripts/db/gen_schema_docs.py` `TABLES`에 그 표 설명이 없었다. 생성기가 "설명이 없는 표(DB에만 있음): public.thread_continuations"로 멈춰 `tests/db/test_schema_docs.py` 8개가 실패했다(CI 실행 45804025288 로그).
 - 바꾼 것
