@@ -1509,3 +1509,9 @@ API와 로컬 후보는 실행 환경이 다릅니다. Recall@5·MRR·다중 근
 - 틀렸다고 볼 조건: 세트 하나라도 48 이하이거나 지어낸 답이 나오면 문항별 경로를 적고 원인을 가른다. 다시 돌려 좋은 결과를 고르지 않는다(두 세트 모두 적는다).
 - 예산 · 중단: 2세트 LLM 약 $0.1(11-17 세트당 $0.03 ~ 0.04, 단가 같음) + Voyage · Exa 소액, 약 20분 [추정]. 공급자 429 · 5xx가 3문항 이상이거나 Exa 402(결제)가 나오면 그 세트를 기준값으로 쓰지 않고 원인을 적는다. 다른 무거운 작업과 동시에 돌리지 않는다.
 - 명령: `DEMO_MODE=0 DEMO_REPLAY=0 EVAL_WEB=1 WEB_PREFETCH=1 EXA_WEB_SEARCH_ENABLED=1 GATE_WARMUP=1 FIND_N_DOCS=5 RAGAS_ENABLED=0 LLM_PROVIDER=anthropic uv run --no-sync python -m evals.runners.run_gate evals/dataset_v3.jsonl --out evals/results/graph/2026-12-03-anthropic-v3 --sets 2 --keep-going` 뒤 `uv run --no-sync python -m evals.runners.gate_report evals/dataset_v3.jsonl evals/results/graph/2026-12-03-anthropic-v3`.
+
+### 2026-12-03 보정: 사전 점검에서 계획 형식 오류를 고침 (본 측정 전)
+
+- 사전 점검(코드 `c1440a72`, 4문항): v3-11 · v3-16 · v3-26은 오류 없이 돌았고, v3-01은 계획(Supervisor)이 3번 모두 형식 검사에 걸려 거절로 끝났다. 모델 이름 · 캐시 읽기 토큰 · 계산 비용은 모든 호출에 남았다.
+- 원인 [실측]: 모델이 `next: "tasks"`로 답하면서 `tasks` 칸을 뺐다. Anthropic 경로는 Pydantic의 필수 칸(기본값 없는 칸)만 필수로 보냈고, 예전 OpenRouter 경로는 OpenAI SDK의 strict 변환으로 모든 칸을 필수로 보냈다.
+- 고침(`dd967206`): Anthropic 경로도 모든 칸을 필수로 보낸다. 답 형식 14종의 필수 칸이 예전 경로와 같음을 확인했다. 배관 오류 고침이라 목적 · 조건 · 기대 · 명령은 그대로 두고, 고친 코드에서 사전 점검 4문항을 다시 돈 뒤 본 측정을 한다. 사전 점검의 통과 수는 이번에도 기대 · 판정에 쓰지 않는다.
