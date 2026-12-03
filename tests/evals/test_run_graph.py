@@ -257,7 +257,7 @@ def fake_mcp(monkeypatch):
     from backend.rag import card_find, card_specs
     monkeypatch.setattr(FakeMcp, "events", [])
     monkeypatch.setattr(FakeMcp, "checked", [])
-    monkeypatch.setattr(mcp_retriever, "StdioMcpRetriever", FakeMcp)
+    monkeypatch.setattr(mcp_retriever, "McpRetriever", FakeMcp)
     monkeypatch.setattr(card_specs, "default_specs", lambda: fake_specs)
     monkeypatch.setattr(card_find, "default_find", lambda: fake_find)
     return FakeMcp

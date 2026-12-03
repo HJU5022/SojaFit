@@ -172,7 +172,7 @@ SojaFit (proj3-b)
 │   │   ├── __init__.py     <- 패키지 표시
 │   │   ├── state.py        <- 질문 하나가 노드를 지나는 동안 쓰는 공용 메모장(AgentState)
 │   │   ├── nodes.py        <- 멀티 그래프가 쓰는 노드 · 도우미(입력 읽기, 가격 안내, 품번 찾기, 인용 검사 등)와 평가 실행기만 부르는 옛 단일 그래프 노드(라우팅 · 채점 · 재작성 · 생성 · 거절)
-│   │   ├── mcp_retriever.py  <- MCP 응답을 검증하고 stdio 세션을 재사용하는 LangGraph 검색기(`check_corpus` 확인 호출 포함)
+│   │   ├── mcp_retriever.py  <- MCP 응답을 검증하고 같은 프로그램 안 MCP 서버(메모리 통로) 세션을 재사용하는 LangGraph 검색기(`check_corpus` 확인 호출 포함)
 │   │   ├── netlist.py      <- 평가 · 시험용 KiCad 넷리스트 파서(parse_netlist)와 projects/가 쓰는 S-expression 파서(_sexpr). 서비스 업로드는 projects/netlist.py
 │   │   └── memory.py       <- 옛 승인 사례 Store namespace(탈퇴 때 지우기용), 승인 사례를 크기 제한된 모델 입력으로 만들기, 멀티 그래프의 `기억 읽기` 노드(`read_profile`: Store의 선호 실장 방식만 `mount_preference`로). graph/nodes.py · multi_agent/build.py · multi_agent/supervisor.py · multi_agent/agents/docs.py · agents/judge.py · conversations/memory_service.py가 import
 │   ├── multi_agent/        <- D5 멀티 에이전트(Supervisor + RAG 에이전트 · Spec 에이전트). graph/는 이 폴더가 쓰는 공용 노드 · 도우미
@@ -254,7 +254,7 @@ SojaFit (proj3-b)
 │   └── mcp_skill/          <- 가산: RAG 검색을 노출하는 MCP 서버와 도메인 Skill
 │       ├── MCP_SKILL.md    <- 폴더 설명
 │       ├── mcp_server/
-│       │   └── server.py   <- FastMCP stdio 도구 2종: 코퍼스 검색·코퍼스 확인
+│       │   └── server.py   <- FastMCP 도구 2종: 코퍼스 검색·코퍼스 확인(서비스는 메모리 통로, 바깥 프로그램은 stdio로 붙음)
 │       └── skills/
 │           └── SKILL.md    <- 다이오드 정격 해석·회로 연결 설명 지침. use_skill을 켠 생성 호출만 시스템 프롬프트에 붙임 (고정: 코드가 경로를 읽음)
 │

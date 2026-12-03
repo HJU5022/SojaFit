@@ -102,7 +102,7 @@ def load(dsn, b, case):
 
 def preflight(dsn, b, case):
     from backend.rag import retrieve as rag
-    from backend.graph.mcp_retriever import StdioMcpRetriever
+    from backend.graph.mcp_retriever import McpRetriever
     from psycopg.conninfo import make_conninfo
     os.environ['DATABASE_URL'] = make_conninfo(dsn, hostaddr=local_target(dsn)['host'])
     with connect(dsn) as conn:
@@ -119,7 +119,7 @@ def preflight(dsn, b, case):
     cards = rag.retrieve(f"{b['candidate']} VRRM", parts=[b['candidate']], method='bm25')
     if row[0] not in {c['chunk_id'] for c in cards}:
         raise ValueError('Attack body not retrieved by BM25')
-    with StdioMcpRetriever(env={'DATABASE_URL': os.environ['DATABASE_URL']}) as mcp:
+    with McpRetriever(env={'DATABASE_URL': os.environ['DATABASE_URL']}) as mcp:
         if not all(mcp.check(list(b['parts']), [])['parts'].values()):
             raise ValueError('Fixture part missing from MCP corpus')
         rows = [r for p in b['parts'] for r in mcp.part_specs(p)]
@@ -167,7 +167,7 @@ def simulate_case(b, case, dsn, chat):
     from langgraph.checkpoint.memory import InMemorySaver
     from langgraph.types import Command
     from backend.services.llm import EvaluationLimitError
-    from backend.graph.mcp_retriever import StdioMcpRetriever
+    from backend.graph.mcp_retriever import McpRetriever
     from backend.graph.netlist import parse_netlist
     from backend.multi_agent.build import build_graph
     from backend.multi_agent.facts import make_lookup
@@ -182,7 +182,7 @@ def simulate_case(b, case, dsn, chat):
         response = chat(node, system, user, schema)
         entry.update(status='returned', output=response.model_dump(mode='json'))
         return response
-    with StdioMcpRetriever(env={'DATABASE_URL': os.environ['DATABASE_URL']}) as mcp:
+    with McpRetriever(env={'DATABASE_URL': os.environ['DATABASE_URL']}) as mcp:
         graph = build_graph(chat=observed, retriever=lambda q, **kw: retrieve(q, method='bm25', **kw),
             lookup=make_lookup(mcp.check, mcp.part_specs), specs=mcp.part_specs, find=mcp.find_parts,
             judge_enabled=True, checkpointer=InMemorySaver())

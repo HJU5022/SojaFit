@@ -1,4 +1,4 @@
-"""LangGraph 검색 경계의 MCP 검색기: stdio MCP 세션 재사용(`StdioMcpRetriever`), 응답 검증, 빈 결과와 장애를 구분하는 `RetrievalUnavailableError`."""
+"""LangGraph 검색 경계의 MCP 검색기: 같은 프로그램 안 MCP 서버에 메모리 통로로 붙은 세션 재사용(`McpRetriever`), 응답 검증, 빈 결과와 장애를 구분하는 `RetrievalUnavailableError`."""
 import asyncio
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from contextlib import asynccontextmanager
@@ -10,6 +10,7 @@ from typing import Literal
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from mcp.shared.memory import create_connected_server_and_client_session
 
 
 RetrievalErrorKind = Literal["mcp_unavailable", "timeout", "tool_error", "invalid_response"]
@@ -88,14 +89,20 @@ async def open_stdio_session(params):
             yield session
 
 
-class StdioMcpRetriever:
-    """동기 LangGraph에서 재사용할 수 있는 stdio MCP 검색기."""
+def open_memory_session(_params):
+    """같은 프로그램 안의 MCP 서버에 메모리 통로로 붙은 세션 하나를 연다(별도 프로그램 없음, stdio 인자는 쓰지 않음)."""
+    from backend.mcp_skill.mcp_server.server import mcp  # [왜] 서버가 검색 모듈을 불러오므로 세션을 열 때만 읽는다
+    return create_connected_server_and_client_session(mcp)
+
+
+class McpRetriever:
+    """동기 LangGraph에서 재사용할 수 있는 MCP 검색기. 기본은 메모리 통로, `open_stdio_session`을 넘기면 별도 프로그램(stdio)."""
 
     def __init__(self, command: str = sys.executable,
                  args: list[str] | None = None,
                  env: dict[str, str] | None = None,
                  timeout_seconds: float = 30.0,
-                 session_context_factory=open_stdio_session):
+                 session_context_factory=open_memory_session):
         self.timeout_seconds = timeout_seconds
         self._session_context_factory = session_context_factory
         self._params = StdioServerParameters(

@@ -358,7 +358,7 @@ def test_graph_uses_card_tools_with_one_chat_and_keeps_their_attributes(monkeypa
     def replay(node, system, user, schema): raise AssertionError('조립만 본다')
     seen, chats = {}, []
     monkeypatch.setattr(demo, 'service_chat', lambda: replay)
-    monkeypatch.setattr(mcp_retriever, 'StdioMcpRetriever', Mcp)
+    monkeypatch.setattr(mcp_retriever, 'McpRetriever', Mcp)
     monkeypatch.setattr(card_specs, 'default_specs', lambda chat=None: chats.append(chat) or specs)
     monkeypatch.setattr(card_find, 'default_find', lambda chat=None: chats.append(chat) or find)
     monkeypatch.setattr(build, 'build_graph', lambda **kw: seen.update(kw) or 'graph')

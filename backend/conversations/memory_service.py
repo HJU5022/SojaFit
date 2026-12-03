@@ -339,7 +339,7 @@ class Conversations:
         self.stack.close()
 
     def warm(self):
-        """서버 시작 뒤 데몬 스레드에서 부른다: 검색 BM25 색인과 MCP 하위 프로세스의 품번 색인을 미리 만들어 첫 질문의 콜드 스타트(7~23초)를 없앤다(점검 C #1).
+        """서버 시작 뒤 데몬 스레드에서 부른다: 검색 BM25 색인과 MCP 품번 확인의 코퍼스 목록을 미리 만들어 첫 질문의 콜드 스타트(7~23초)를 없앤다(점검 C #1).
 
         [주의] 실패해도 서버는 그대로 뜬다. 오류는 종류만 로그에 남기고(질의 · 접속 정보 제외) 첫 질문이 원래대로 색인을 만든다.
         """
@@ -491,7 +491,7 @@ class Conversations:
 
     def _graph(self):
         from functools import update_wrapper
-        from backend.graph.mcp_retriever import StdioMcpRetriever
+        from backend.graph.mcp_retriever import McpRetriever
         from backend.multi_agent.build import build_graph
         from backend.multi_agent.facts import make_lookup, with_prefetch
         from backend.rag.card_find import default_find
@@ -502,7 +502,7 @@ class Conversations:
         # [왜] 키 없는 데모는 실제 그래프를 그대로 돌리고 LLM 응답만 기록에서 꺼낸다(조장 결정 11-10). 카드 도구의 카드 읽기 LLM도
         #      같은 chat을 받아야 프롬프트가 기록(scripts/demo/record_demo.py의 build_app)과 같아진다
         chat = demo.service_chat() if self.mode == 'demo' else llm.node_chat
-        mcp = self.mcp = self.stack.enter_context(StdioMcpRetriever())  # 사실 확인(check_corpus)만 MCP로 부른다
+        mcp = self.mcp = self.stack.enter_context(McpRetriever())  # 사실 확인(check_corpus)만 MCP로 부른다(같은 프로그램 안 메모리 통로)
         # [왜] 사양 표(part_specifications)를 11-09에 버리고 후보 찾기 · 판정 값은 카드 읽기가 기본이다(ADR 0016, 평가 실행기 run_graph.py와 같은 조립)
         # [주의] 카드 도구는 MCP를 거치지 않고 DATABASE_URL로 DB를 직접 읽는다. 표지 품번 색인은 조립 때가 아니라 첫 판정 때 한 번 읽는다
         specs, find = default_specs(chat=chat), default_find(chat=chat)

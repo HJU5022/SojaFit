@@ -157,7 +157,7 @@ def make_app(multi: bool, stack: ExitStack):
     from backend.multi_agent.facts import make_lookup
     from backend.rag import card_find, card_specs
     from langgraph.checkpoint.memory import InMemorySaver
-    mcp = stack.enter_context(mcp_retriever.StdioMcpRetriever())
+    mcp = stack.enter_context(mcp_retriever.McpRetriever())
     # [왜] 사양 표는 11-09에 버렸다(ADR 0016). 서비스(memory_service.py)와 같은 조립: 찾기 · 판정 값은 카드 읽기, 사실 확인의 문서 행은 LLM 없는 doc_rows
     specs = card_specs.default_specs()
     from functools import update_wrapper

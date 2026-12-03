@@ -1,5 +1,25 @@
 # jeongun 작업 기록
 
+## 2026-12-03 MCP에 도구 모으기 1: 연결을 메모리 통로로
+- 결정(하정운, 12-03): 에이전트가 쓰는 도구를 모두 MCP 서버에 모으고, 에이전트는 MCP로만 부른다. 구조는 마르비아 v2와 같다(서버는 따로, 에이전트는 메모리 통로, 바깥용 HTTP 주소는 따로). 계획 문서 조각 0-2.
+- 사전 확인 [실측]: 레포 밖 스크립트, 무료, 운영 DB는 읽기만. 서비스의 연결 클래스에 연결 여는 함수만 바꿔 끼워 비교했다.
+
+| 항목 | stdio(별도 프로그램) | 메모리 통로 |
+|---|---|---|
+| 연결 시간 | 0.29초 | 0.00초 |
+| 도구 목록 · 품번 확인 답 | 2개 · 맞음 | 같음 |
+| 첫 호출 / 이후 호출 | 4.36초 / 0.002 ~ 0.003초 | 4.39초 / 0.002초 |
+| 따로 쓰는 메모리 | 275MB(본체 274MB와 같은 색인 한 벌) | 없음 |
+
+- 바꾼 것
+  - `backend/graph/mcp_retriever.py`: `open_memory_session` 추가, 연결 클래스 `StdioMcpRetriever` → `McpRetriever`, 기본 연결을 메모리 통로로. stdio 연결(`open_stdio_session`)은 넘기면 쓴다.
+  - 부르는 곳(이름만): `conversations/memory_service.py`, `evals/runners/run_graph.py` · `run_judgement_bundle.py`, `scripts/demo/record_demo.py`.
+  - 시험: 이름 맞춤, 새 시험 1개(기본 연결로 실제 서버의 도구 2개 확인, DB 없이).
+  - 문서: `SOJAFIT.md` 트리 2줄, SPEC 8.7, `backend/graph/GRAPH.md`, `backend/mcp_skill/MCP_SKILL.md`, `server.py` 설명, `docs/specs/mcp-search-tools.md` · `local-live-api.md`, `tests/graph/GRAPH.md`, `docs/specs/agent-upgrade.md`(조각 0-2 줄, 가정 표 "확인함").
+- 확인 [실측]: DB 없이 전체 `pytest` 2940 통과(새 시험 포함), 13 실패(맥 환경 요인 `tests/projects/test_schematic_render.py`, 전과 같음). `tests/repo` 통과. 실제 DB로 품번 확인: 1N4007G 있음 · ZZ9999XQ 없음, 별도 프로그램 0개.
+- 확인 못 한 것: Docker · Cloud Run에서의 서비스 기동, DB가 필요한 시험.
+- 다음 할 일: 문서 찾기를 MCP 도구로 옮긴다. FastMCP 1.30은 동기 도구를 이벤트 루프에서 바로 돌려 한 번에 하나씩 처리하므로(코드 확인), 동시에 부르는 검색이 줄 서지 않게 한다.
+
 ## 2026-12-03 공급자 바꾸기 2: 답 형식 고침과 v3 50문항 기준선(Anthropic)
 - 사전 등록: `evals/guides/preregister.md` 「2026-12-03 jeongun · 공급자 바꾸기(Anthropic 직접) 뒤 v3 50문항 기준선 2세트」와 그 보정 절. 정운 지시(12-03): 6단계(기준선 측정 · 문서 · 커밋)까지 한 번에 진행.
 - 사전 점검에서 찾은 오류와 고침

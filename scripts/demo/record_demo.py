@@ -131,14 +131,14 @@ def service_inputs(q: dict) -> dict:
 def build_app(chat, stack: ExitStack):
     """memory_service._graph()의 실제 분석 조립과 같게 만든다. 다른 점: chat · 카드 도구 chat을 주입, 체크포인터는 메모리 안, Store 없음."""
     from langgraph.checkpoint.memory import InMemorySaver
-    from backend.graph.mcp_retriever import StdioMcpRetriever
+    from backend.graph.mcp_retriever import McpRetriever
     from backend.multi_agent.build import build_graph
     from backend.multi_agent.facts import make_lookup
     from backend.rag.card_find import default_find
     from backend.rag.card_specs import default_specs
     from backend.rag.retrieve import retrieve
     from backend.services.langfuse_prompts import timed_tool
-    mcp = stack.enter_context(StdioMcpRetriever())  # 사실 확인(check_corpus)만 MCP로 부른다(서비스와 같음)
+    mcp = stack.enter_context(McpRetriever())  # 사실 확인(check_corpus)만 MCP로 부른다(서비스와 같음)
     specs, find = default_specs(chat=chat), default_find(chat=chat)
     return build_graph(chat=chat, retriever=timed_tool('search', retrieve), judge_enabled=True,
                        lookup=make_lookup(mcp.check, specs.doc_rows), specs=update_wrapper(timed_tool('specs', specs), specs),

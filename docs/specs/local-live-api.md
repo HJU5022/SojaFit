@@ -26,7 +26,7 @@
 
 ## How
 - 루트 Dockerfile로 현재 체크아웃을 빌드한다. api와 thread-setup의 DATABASE_URL은 Compose 내부 db의 local_app DB로 고정한다. DB 포트는 호스트에 공개하지 않고 API만 127.0.0.1:8010에 바인딩한다.
-- DB 비밀번호는 URI에 삽입하지 않고 PGPASSWORD로 분리해 예약 문자가 있어도 DB 주소·연결 문자열이 바뀌지 않게 한다. MCP 하위 프로세스도 기존 환경 상속 경로를 사용한다.
+- DB 비밀번호는 URI에 삽입하지 않고 PGPASSWORD로 분리해 예약 문자가 있어도 DB 주소·연결 문자열이 바뀌지 않게 한다. MCP 서버는 같은 프로그램 안에서 돌아 같은 환경을 쓴다(2026-12-03부터 메모리 통로).
 - `docker compose --env-file .env.local -f docker-compose.local.yml up -d --build --wait --wait-timeout 120`
 - API healthcheck가 준비될 때까지 기다린 뒤 로그인·저장 검증을 수행한다. 컨테이너의 Started 표시만으로 HTTP 준비를 판단하지 않는다.
 - 로컬 비밀 파일에는 LOCAL_DB_PASSWORD, LOCAL_AUTH_SECRET과 OPENROUTER_API_KEY, VOYAGE_API_KEY, EXA_API_KEY를 둔다. 외부 회로도 검색을 사용할 때는 EXA_WEB_SEARCH_ENABLED=1도 설정한다. API의 핵심 실행 플래그와 AUTH_ORIGIN은 Compose에서 고정한다. DEMO_MODE=0, DEMO_REPLAY=0, THREADS_ENABLED=1, KICAD_RENDERER_URL=""을 로컬 Compose가 강제한다.

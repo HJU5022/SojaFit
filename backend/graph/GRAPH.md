@@ -19,7 +19,7 @@
 | `memory.py`의 `read_profile` | 쓴다 | `multi_agent/build.py`(멀티 그래프의 `기억 읽기` 노드) |
 | `memory.py`의 `namespace` | 쓴다 | 탈퇴 때 옛 승인 사례 Store namespace 정리(`conversations/memory_service.py`). 사용자 사실 Store namespace는 `conversations/profile.py`의 `namespace`다 |
 | `memory.py`의 `memory_context`, `memory_sources`, `memory_policy` | 호출은 되지만 승인 사례 입력이 항상 빈 목록(`conversations/memory_service.py`의 `Conversations.message`)이라 효과가 없다 | `multi_agent/supervisor.py`, `multi_agent/agents/docs.py`, `multi_agent/agents/judge.py`, `conversations/memory_service.py` |
-| `mcp_retriever.py` | 쓴다 | `RetrievalUnavailableError`는 `multi_agent/agents/docs.py`·`judge.py`, `StdioMcpRetriever`는 `conversations/memory_service.py`(`Conversations._graph`) |
+| `mcp_retriever.py` | 쓴다 | `RetrievalUnavailableError`는 `multi_agent/agents/docs.py`·`judge.py`, `McpRetriever`는 `conversations/memory_service.py`(`Conversations._graph`) |
 | `netlist.py`의 `_sexpr`, `TOKEN` | 쓴다 | `projects/schematic_render.py`(둘 다), `projects/schematic_discovery.py`(`_sexpr`) |
 | `netlist.py`의 `parse_netlist` | 쓰지 않는다 | `evals/runners/run_input_surfaces.py`, `run_injection_baseline.py`, `run_judgement_bundle.py`와 시험 |
 | `state.py`의 `AgentState` | 쓰지 않는다 | `nodes.py`만 import한다. 멀티 그래프의 상태는 `backend/multi_agent/state.py` |
@@ -35,5 +35,5 @@
 | `state.py` | `nodes.py` 노드 함수가 쓰는 상태 `AgentState`(덮어쓰기 칸과 쌓이는 칸 `tries`·`path`) |
 | `nodes.py` | 노드 함수(`read_input`, `route`, `price_answer`, `parts_list_answer`(멀티만, 부품 종류 `part_kind`로 거름), `quote_answer`(멀티만, 견적 요청의 고정 안내), `target_choice`(멀티만, 대상 부품 묻기, #62), `search`, `grade`, `rewrite`, `generate`, `refuse`)와 서비스 공용 도우미(`find_parts`, `citations`, `other_part_row`, `circuit_around` 등) |
 | `memory.py` | 옛 승인 사례 Store namespace와 승인 사례 입력 도우미(`memory_context`, `memory_sources`), 멀티 그래프의 `기억 읽기` 노드 `read_profile`(사용자 사실 중 선호 실장 방식만 읽음, Store가 없거나 읽기가 실패하면 빈 값) |
-| `mcp_retriever.py` | stdio MCP 세션을 재사용하는 동기 검색기 `StdioMcpRetriever`, 응답 검증, 빈 결과와 장애를 구분하는 `RetrievalUnavailableError` |
+| `mcp_retriever.py` | 같은 프로그램 안 MCP 서버에 메모리 통로로 붙은 세션을 재사용하는 동기 검색기 `McpRetriever`(`open_stdio_session`을 넘기면 별도 프로그램), 응답 검증, 빈 결과와 장애를 구분하는 `RetrievalUnavailableError` |
 | `netlist.py` | KiCad `.net` S-expression/XML을 연결 목록으로 바꾸는 `parse_netlist`(평가 · 시험용. 서비스 업로드는 `projects/netlist.py`)와 S-expression 파서 `_sexpr` |

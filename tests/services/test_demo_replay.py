@@ -329,7 +329,7 @@ def service_graph(monkeypatch, chat):
     specs.prefetch, specs.doc_rows = (lambda parts, codes=None: None), (lambda part, codes=None: [])
     def find(*a, **k): return []
     find.also_read = lambda codes: None
-    monkeypatch.setattr(mcp_retriever, 'StdioMcpRetriever', Mcp)
+    monkeypatch.setattr(mcp_retriever, 'McpRetriever', Mcp)
     monkeypatch.setattr(card_specs, 'default_specs', lambda chat=None: specs)
     monkeypatch.setattr(card_find, 'default_find', lambda chat=None: find)
     monkeypatch.setattr(retrieve, 'retrieve', lambda *a, **k: [])

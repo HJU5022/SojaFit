@@ -8,7 +8,7 @@ import pytest
 
 from backend.graph.mcp_retriever import (
     RetrievalUnavailableError,
-    StdioMcpRetriever,
+    McpRetriever,
     decode_search_result,
 )
 
@@ -82,10 +82,10 @@ def fake_context(session, events):
     return open_session
 
 
-def test_stdio_retriever_reuses_one_session_and_sends_contract():
+def test_retriever_reuses_one_session_and_sends_contract():
     events = []
     session = FakeSession([[CARD], []])
-    with StdioMcpRetriever(session_context_factory=fake_context(session, events)) as retriever:
+    with McpRetriever(session_context_factory=fake_context(session, events)) as retriever:
         assert retriever("1N5817 VRRM", parts=["1N5817"]) == [CARD]
         assert retriever("rewritten", parts=["1N5817"]) == []
     assert events == ["open", "close"]
@@ -95,28 +95,35 @@ def test_stdio_retriever_reuses_one_session_and_sends_contract():
     ]
 
 
-def test_stdio_retriever_turns_timeout_into_safe_kind():
+def test_retriever_turns_timeout_into_safe_kind():
     session = FakeSession(["hang"])
-    with StdioMcpRetriever(timeout_seconds=0.01,
-                           session_context_factory=fake_context(session, [])) as retriever:
+    with McpRetriever(timeout_seconds=0.01,
+                      session_context_factory=fake_context(session, [])) as retriever:
         with pytest.raises(RetrievalUnavailableError) as error:
             retriever("q", parts=None)
     assert error.value.kind == "timeout"
 
 
 
-def test_stdio_retriever_check_sends_contract_on_same_session():
+def test_retriever_check_sends_contract_on_same_session():
     answer = {"parts": {"1N5819": True}, "revisions": {}}
     session = FakeSession([answer])
-    with StdioMcpRetriever(session_context_factory=fake_context(session, [])) as retriever:
+    with McpRetriever(session_context_factory=fake_context(session, [])) as retriever:
         assert retriever.check(["1N5819"], []) == answer
     assert session.calls == [("check_corpus", {"parts": ["1N5819"], "revisions": []})]
 
 
 @pytest.mark.parametrize("bad", [[], {"parts": {"A": "yes"}, "revisions": {}}, {"parts": {}}, {"parts": [], "revisions": {}}])
-def test_stdio_retriever_check_rejects_invalid_payload(bad):
+def test_retriever_check_rejects_invalid_payload(bad):
     session = FakeSession([bad])
-    with StdioMcpRetriever(session_context_factory=fake_context(session, [])) as retriever:
+    with McpRetriever(session_context_factory=fake_context(session, [])) as retriever:
         with pytest.raises(RetrievalUnavailableError) as info:
             retriever.check(["A"], [])
     assert info.value.kind == "invalid_response"
+
+
+def test_default_memory_session_reaches_the_real_server_tools():
+    """기본 연결(메모리 통로)이 같은 프로그램 안의 실제 MCP 서버에 붙어 도구 2개를 본다(DB 없이, 별도 프로그램 없이)."""
+    with McpRetriever() as retriever:
+        tools = retriever._run(retriever._session.list_tools()).tools
+    assert {tool.name for tool in tools} == {"search_corpus", "check_corpus"}

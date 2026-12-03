@@ -13,7 +13,7 @@ SojaFit 에이전트는 기존 코퍼스 검색과, 질문 속 품번 · 개정 
 
 ## Goal
 
-- MCP stdio 서버(`backend/mcp_skill/mcp_server/server.py`)가 도구 2개를 노출한다: `search_corpus`, `check_corpus`.
+- MCP 서버(`backend/mcp_skill/mcp_server/server.py`)가 도구 2개를 노출한다. 서비스는 같은 프로그램 안에서 메모리 통로로 붙고(2026-12-03부터), 바깥 프로그램은 stdio로 실행해 붙는다: `search_corpus`, `check_corpus`.
 - 서버는 외부 호출을 하지 않는다.
 - Out of Scope: LangGraph 연결(→ [mcp-graph-integration.md](mcp-graph-integration.md)), 외부 문서 다운로드·파싱·검증·적재, 자동 재검색, 사용자용 HTTP 배포, 가산점 충족 주장, 실제 서비스 부하 평가.
 
@@ -25,7 +25,7 @@ SojaFit 에이전트는 기존 코퍼스 검색과, 질문 속 품번 · 개정 
 
 ## How
 
-- MCP Python SDK 1.x FastMCP와 stdio를 사용한다.
+- MCP Python SDK 1.x FastMCP를 사용한다. 연결은 메모리 통로(서비스)와 stdio(바깥 실행)다.
 - 도구 search_corpus(query, k=5, parts=None)는 backend.rag.retrieve.retrieve(method='hybrid')를 호출한다. query는 1~500자, k는 1~10이다.
 - G5 평가 호출 경로에서 외부 검색은 비활성 상태여야 한다.
 

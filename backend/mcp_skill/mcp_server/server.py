@@ -1,4 +1,4 @@
-"""SojaFit의 코퍼스 검색 · 코퍼스 확인 도구 2개를 노출하는 stdio MCP 서버."""
+"""SojaFit의 코퍼스 검색 · 코퍼스 확인 도구 2개를 노출하는 MCP 서버. 서비스는 같은 프로그램 안에서 메모리 통로로 붙고, 직접 실행하면 stdio로 뜬다."""
 from mcp.server.fastmcp import FastMCP
 
 from backend.rag.retrieve import corpus_known, retrieve

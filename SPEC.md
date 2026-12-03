@@ -612,7 +612,7 @@ D4 v2 단일 그래프(비교 기준선)는 2026-11-26에 지웠다. 노드 표�
 - GIVEN 품번 · 개정 코드 목록, WHEN MCP 코퍼스 확인 도구(`check_corpus`)를 호출하면, THEN 각 이름이 코퍼스에 있는지 있음/없음만 반환한다(판단하지 않는다). 품번은 대소문자를 가리지 않고, 목록은 20개 이하 · 이름은 100자 이하만 받는다.
 - 부품 사양 표(`part_specifications`)를 읽던 MCP 사양 도구 2종(`get_part_specs` · `find_parts_by_specs`)은 없다(ADR 0016). 판정 값 · 후보 찾기는 서비스와 평가 실행기 모두 카드에서 읽는 `card_specs.default_specs()` · `card_find.default_find()`를 쓴다(3절).
 - GIVEN 숫자 조건 목록(`code`, `slot` min|typ|max, `gte`·`lte`, SI 단위)과 선택한 분류·패키지, 원래 부품의 패키지 목록(`original_packages`)·분류(`original_category`), WHEN 카드 찾기(`card_find.default_find()`가 돌려주는 find)를 부르면, THEN 조건마다 그 품번의 행 하나 이상이 채우는 품번을 모두 줄 세운 뒤 최대 `limit`(기본 50)개 반환하고 각 품번에 채운 행·인용·분류·패키지를 붙인다. 순서는 원래 부품과 같은 패키지 → 같은 분류 → 기준에 가까운 것(조건마다 값/기준, 이하 조건은 기준/값을 내고 그중 가장 큰 비율이 작은 것) → 품번 순이다(8.3 찾기 순위). 원래 부품의 두 값은 순서에만 쓰고 거르지 않는다. 판정은 하지 않는다(지킬 것 7).
-- LangGraph는 stdio MCP 클라이언트(`backend/graph/mcp_retriever.py`)로 `search_corpus` · `check_corpus`를 부른다(서비스 · 평가 실행기는 사실 확인에 쓴다). PDF 다운로드 · 검증 · 적재와 가산 항목 증명은 9절. 평가 G5는 실시간 조회를 끈 조건으로 한다.
+- LangGraph는 같은 프로그램 안 MCP 서버에 메모리 통로로 붙는 MCP 클라이언트(`backend/graph/mcp_retriever.py`의 `McpRetriever`, 2026-12-03부터. 이전은 stdio 하위 프로세스)로 `search_corpus` · `check_corpus`를 부른다(서비스 · 평가 실행기는 사실 확인에 쓴다). PDF 다운로드 · 검증 · 적재와 가산 항목 증명은 9절. 평가 G5는 실시간 조회를 끈 조건으로 한다.
 
 ### 8.8 대화 목록과 프로젝트 정리
 
