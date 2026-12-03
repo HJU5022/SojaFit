@@ -1496,3 +1496,16 @@ API와 로컬 후보는 실행 환경이 다릅니다. Recall@5·MRR·다중 근
 - 두 모드의 답과 점수는 이 항목을 쓰는 시점까지 보지 않았다. 재실행 결정은 결과가 아니라 중단 사실만으로 한다.
 - 조건·지표·기대·한도는 위 항목 그대로 두고, 새 폴더 `evals/results/skill_pair_2026-11-17_run2`에 전체 50건을 1회만 다시 돈다. 1차 폴더는 보존하고 점수에 합치거나 두 실행의 문항을 섞어 쓰지 않는다. 재실행도 같은 오류나 상한으로 멈추면 추가 재실행 없이 그 부분 결과를 "부분"으로 보고한다.
 - 명령: `OPENAI_API_KEY= DEMO_MODE=0 LLM_PROVIDER=openrouter LLM_MODEL=anthropic/claude-haiku-5.5 uv run --no-sync python -m evals.runners.run_skill_pair evals/results/skill_pair_2026-11-17_run2 --max-usd 1.5 --max-tokens 4096 --max-seconds 1800`. 채점은 `score_answer`를 같은 방식으로 run2 폴더에 적용한다.
+
+## 2026-12-03 jeongun · 공급자 바꾸기(Anthropic 직접) 뒤 v3 50문항 기준선 2세트 (조각 1의 "바꾸기 전")
+
+- 기록 시점: 실행 전. 코드 `7279bb43`(개인 사본 `agent-upgrade` 브랜치). 정운 지시(12-03): 공급자 바꾸기를 기준선 측정과 커밋까지 한 번에 진행한다.
+- 목적: 에이전트 보강 조각 1과 비교할 기준값을 Anthropic 직접 호출로 잰다. OpenRouter와 비교하는 실험이 아니며, 같은 날 OpenRouter 측정은 하지 않는다.
+- 바꾸는 것: 없음(측정만). 11-17 기록값 측정과 다른 점: 공급자(Anthropic 직접, 구조화 출력은 json_schema), 조각 0 삭제(서비스가 쓰지 않던 코드), `langchain-core` 1.8.5. 그래서 11-17 · 11-18 값과의 차이를 공급자 탓으로 해석하지 않는다.
+- 조건: 11-17 기록값 측정과 같은 환경값(`DEMO_MODE=0 DEMO_REPLAY=0 EVAL_WEB=1 WEB_PREFETCH=1 EXA_WEB_SEARCH_ENABLED=1 GATE_WARMUP=1 FIND_N_DOCS=5 RAGAS_ENABLED=0`)에 `LLM_PROVIDER=anthropic`. DB는 `.env`의 운영 Supabase를 읽기만 한다(체크포인트는 메모리). 비용은 토큰 × 공식 단가로 계산한 값이다(`llm.anthropic_cost`).
+- 호출 한도(12-03 응답 머리글 실측): 분당 요청 4,000 · 입력 200만 토큰 · 출력 40만 토큰. 문항을 하나씩 도는 실행에는 넉넉하다.
+- 사전 점검(채점하지 않음): v3-01(후보 판정) · v3-16(정격, 문서) · v3-11(후보 찾기) · v3-26(무관) 4문항을 임시 파일로 같은 명령 1세트 돌려, 실행 오류 0, `llm_call_log`의 모델 이름, `cached_tokens`, `cost_usd`가 비지 않음을 본다. 배관 오류가 나면 고치고 이 항목에 보정으로 적은 뒤 본 측정을 한다. 사전 점검의 통과 수는 기대 · 판정에 쓰지 않는다.
+- 기대: 세트마다 49/50 이상, 지어낸 답 0. p95는 기록하되 기대값을 두지 않는다(공급자가 바뀌어 근거가 없다). 근거: 11-17 기록값 50/50 · 49/50, 11-18 49/50(모두 OpenRouter).
+- 틀렸다고 볼 조건: 세트 하나라도 48 이하이거나 지어낸 답이 나오면 문항별 경로를 적고 원인을 가른다. 다시 돌려 좋은 결과를 고르지 않는다(두 세트 모두 적는다).
+- 예산 · 중단: 2세트 LLM 약 $0.1(11-17 세트당 $0.03 ~ 0.04, 단가 같음) + Voyage · Exa 소액, 약 20분 [추정]. 공급자 429 · 5xx가 3문항 이상이거나 Exa 402(결제)가 나오면 그 세트를 기준값으로 쓰지 않고 원인을 적는다. 다른 무거운 작업과 동시에 돌리지 않는다.
+- 명령: `DEMO_MODE=0 DEMO_REPLAY=0 EVAL_WEB=1 WEB_PREFETCH=1 EXA_WEB_SEARCH_ENABLED=1 GATE_WARMUP=1 FIND_N_DOCS=5 RAGAS_ENABLED=0 LLM_PROVIDER=anthropic uv run --no-sync python -m evals.runners.run_gate evals/dataset_v3.jsonl --out evals/results/graph/2026-12-03-anthropic-v3 --sets 2 --keep-going` 뒤 `uv run --no-sync python -m evals.runners.gate_report evals/dataset_v3.jsonl evals/results/graph/2026-12-03-anthropic-v3`.
