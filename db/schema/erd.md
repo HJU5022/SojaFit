@@ -20,7 +20,9 @@ erDiagram
     runs ||--o{ messages : "run_id+thread_id (CASCADE)"
     threads ||--o{ messages : "thread_id (CASCADE)"
     threads ||--o{ runs : "thread_id (CASCADE)"
+    threads ||--o{ thread_continuations : "previous_thread_id (CASCADE)"
     threads ||--o| agent_threads : "id (CASCADE)"
+    threads ||--o| thread_continuations : "thread_id (CASCADE)"
     users |o--o{ auth_email_challenges : "user_id (CASCADE)"
     users ||--o{ admin_audit : "actor_id (NO ACTION)"
     users ||--o{ agent_analysis_usage : "user_id (CASCADE)"
@@ -137,6 +139,10 @@ erDiagram
         timestamptz created_at
         int circuit_version FK
         text title
+    }
+    thread_continuations {
+        uuid thread_id PK, FK
+        uuid previous_thread_id FK
     }
     runs {
         uuid id PK

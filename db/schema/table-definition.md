@@ -3,7 +3,7 @@
 <!-- 자동 생성: scripts/db/gen_schema_docs.py. 직접 고치지 않는다(표 설명은 그 파일의 TABLES, 구조는 DB). -->
 
 - 구조(타입 · NULL · 기본값 · 제약 · 인덱스)는 실제 DB에서 읽은 값이고, 목적 · 칸 의미는 `scripts/db/gen_schema_docs.py`의 `TABLES`에 있다. 그림은 [erd.md](erd.md).
-- FK 정의에 `ON DELETE`가 없으면 `NO ACTION`이다. 서비스 표 27개.
+- FK 정의에 `ON DELETE`가 없으면 `NO ACTION`이다. 서비스 표 28개.
 
 | 스키마.표 | 목적 |
 |---|---|
@@ -22,6 +22,7 @@
 | `public.project_circuit_versions` | 프로젝트별 불변 회로 버전 이력(대화가 참조) |
 | `public.circuit_schematics` | 회로 버전에 붙은 업로드 KiCad 회로도 원문(#52, 그림은 저장 안 함) |
 | `public.threads` | 프로젝트 안의 대화 |
+| `public.thread_continuations` | 새 회로 업로드로 만든 대화와 이전 대화의 열람 연결(메시지 · run · checkpoint는 복사 안 함, db/036) |
 | `public.runs` | 질문 한 번의 실행과 공개 결과 |
 | `public.messages` | 화면 대화 기록 |
 | `public.approvals` | 사람의 후보 승인(스냅샷의 유일한 사본) |
@@ -395,6 +396,27 @@
 |---|---|
 | `pin_thread_circuit_version` | `CREATE TRIGGER pin_thread_circuit_version BEFORE INSERT OR UPDATE ON public.threads FOR EACH ROW EXECUTE FUNCTION pin_thread_circuit_version()` |
 | `trg_threads_purge_checkpoints` | `CREATE TRIGGER trg_threads_purge_checkpoints BEFORE DELETE ON public.threads FOR EACH ROW EXECUTE FUNCTION sojafit_agent.purge_thread_checkpoints()` |
+
+## `public.thread_continuations`
+
+- **목적**: 새 회로 업로드로 만든 대화와 이전 대화의 열람 연결(메시지 · run · checkpoint는 복사 안 함, db/036)
+
+| 칸 | 타입 | NULL | 기본값 | 의미 |
+|---|---|---|---|---|
+| `thread_id` | uuid | NOT NULL |  | 새 회로 버전으로 만든 대화(키, 대화당 이전 대화 1개) |
+| `previous_thread_id` | uuid | NOT NULL |  | 이어 보는 이전 대화(자기 자신은 CHECK로 막음). 화면은 이 칸을 따라 이전 대화를 최대 10개까지 읽기 전용으로 보인다 |
+
+| 제약 | 종류 | 정의 |
+|---|---|---|
+| `thread_continuations_pkey` | PK | `PRIMARY KEY (thread_id)` |
+| `thread_continuations_previous_thread_id_fkey` | FK | `FOREIGN KEY (previous_thread_id) REFERENCES threads(id) ON DELETE CASCADE` |
+| `thread_continuations_thread_id_fkey` | FK | `FOREIGN KEY (thread_id) REFERENCES threads(id) ON DELETE CASCADE` |
+| `ck_thread_continuations_not_self` | CHECK | `CHECK ((thread_id <> previous_thread_id))` |
+
+| 인덱스 | 정의 |
+|---|---|
+| `ix_thread_continuations_previous` | `btree (previous_thread_id)` |
+| `thread_continuations_pkey` | `UNIQUE btree (thread_id)` |
 
 ## `public.runs`
 

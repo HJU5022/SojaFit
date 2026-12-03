@@ -130,6 +130,10 @@ TABLES = {
         'created_at': '만든 시각',
         'title': '사용자가 고친 대화 이름(공백 제거 1~200자). NULL이면 첫 질문으로 만든 이름을 보인다',
     }),
+    'public.thread_continuations': ('새 회로 업로드로 만든 대화와 이전 대화의 열람 연결(메시지 · run · checkpoint는 복사 안 함, db/036)', {
+        'thread_id': '새 회로 버전으로 만든 대화(키, 대화당 이전 대화 1개)',
+        'previous_thread_id': '이어 보는 이전 대화(자기 자신은 CHECK로 막음). 화면은 이 칸을 따라 이전 대화를 최대 10개까지 읽기 전용으로 보인다',
+    }),
     'public.runs': ('질문 한 번의 실행과 공개 결과', {
         'id': 'run UUID(URL에 노출)',
         'thread_id': '소속 대화',
