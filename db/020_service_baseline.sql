@@ -4,8 +4,8 @@
 --        sojafit_agent: threads · messages · analysis_events · analysis_usage · analysis_service_usage + 함수 3개(체크포인트 삭제 트리거 · 청소 2개).
 --        코퍼스 4표(000 · 002 · 008 · 009 · 012)와 LangGraph 표(checkpoints · store 등, `memory_service --setup`이 만듦)는 포함하지 않는다.
 -- [순서] 000_init(확장) → 002 코퍼스 → 008 · 009 · 012 → 이 파일 → 026 보안(공개 역할 권한 회수 + RLS) → memory_service --setup(LangGraph 표, compose thread-setup).
---        compose initdb는 db/ 바로 아래 *.sql을 이름순으로 실행한다(하위 폴더 legacy · migrations는 실행하지 않는다).
--- [같은 구조] 옛 체인(db/legacy/003~029)과 운영 이전 SQL(db/migrations/)을 적용한 결과와 구조가 같다. scripts/db/verify_chain/verify_chain.sh가 차이 0줄을 확인한다.
+--        compose initdb는 db/ 바로 아래 *.sql을 이름순으로 실행한다(하위 폴더 migrations · manual은 실행하지 않는다).
+-- [같은 구조] 옛 체인(003~029)과 운영 이전 SQL(db/migrations/)을 적용한 결과와 구조가 같다(11-11 verify_chain.sh 차이 0줄. 옛 체인과 스크립트는 12-03에 지웠고 로컬 태그 freeze-2026-11-22에 있다).
 -- [분리선] 아래 `-- @@AGENT@@` 줄 앞은 public 표만 쓰고(표 이름에 스키마를 붙이지 않음) 뒤는 sojafit_agent를 이름 붙여 부른다. tests/db_schema.py가 앞부분만 격리 스키마
 --        (search_path)에 적용해 시험하고, 일회용 DB에서만 전체를 적용한다. 줄을 지우거나 앞부분에 `public.`을 붙이면 시험 헬퍼가 깨진다.
 -- [환경] 운영은 Postgres 17.11 · 컴포즈 · CI는 16이라 둘 다에서 실행해 확인했다. 확장 `vector`는 이 파일이 쓰지 않는다(운영은 extensions 스키마, 컴포즈는 public).

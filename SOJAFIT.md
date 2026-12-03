@@ -299,29 +299,6 @@ SojaFit (proj3-b)
 │   ├── 020_service_baseline.sql  <- 서비스 표 기준선(M 단계): 인증·프로젝트·대화·승인·견적·분석 서비스 표 21개, 삭제 트리거, 청소 함수, RLS 명시를 한 파일로. 옛 증분 003~029를 대체
 │   ├── 026_revoke_public_grants_and_rls.sql <- 공개 역할(anon · authenticated)의 표 · 시퀀스 · 함수 권한을 회수하고 앱 표 RLS를 켬(여러 번 돌려도 같음, 역할이 없는 DB는 RLS만)
 │   ├── 026_projects_catalog_demo.sql <- 기존 DB의 6개 데모 ID 고정 CHECK를 데이터 catalog 확장형 제약으로 바꿈(main 회로 catalog; 새 DB에서는 기준선 뒤에 실행되어 `ck_projects_demo`를 같은 이름으로 다시 만든다. 실행 순서는 DB.md)
-│   ├── legacy/             <- 기준선 이전의 옛 증분 서비스 SQL(이력용, 실행하지 않음)
-│   │   ├── LEGACY.md       <- 폴더 설명
-│   │   ├── 003_auth.sql  <- 사용자·세션·로그인 시도 표
-│   │   ├── 005_auth_attempt_window.sql  <- 로그인 시도 창 시작 시각 열
-│   │   ├── 006_user_roles.sql  <- 사용자 역할 열
-│   │   ├── 007_demo_accounts.sql <- 옛 데모 계정 시드 원본(이력용, 실행하지 않음)
-│   │   ├── 010_google_auth.sql  <- Google 로그인 상태·승인 대기·계정 연결 표
-│   │   ├── 013_agent_memory.sql  <- 분석 서비스 스키마(thread·대화·승인 원본)
-│   │   ├── 014_thread_inputs.sql  <- thread 입력 기록
-│   │   ├── 015_analysis_limits.sql  <- 일자별 사용자 분석 예약 예산
-│   │   ├── 016_memory_controls.sql  <- 승인 사례 정정 메모 상태
-│   │   ├── 017_analysis_events.sql  <- 분석 요청·단계 지연 기록
-│   │   ├── 018_projects.sql  <- 프로젝트·정규화 회로
-│   │   ├── 019_conversations.sql  <- 대화·메시지·실행
-│   │   ├── 020_approvals_quotes.sql  <- 승인·견적·승인 사례
-│   │   ├── 021_auth_ip_limits.sql  <- IP 해시별 가입·로그인 실패 한도
-│   │   ├── 022_token_limits.sql  <- 하루 LLM 예약 토큰 카운터
-│   │   ├── 023_retention.sql  <- 보관 기간 청소 함수
-│   │   ├── 024_projects_demo_c01.sql  <- 데모 프로젝트 허용 목록에 c01 추가(긴급 수정)
-│   │   ├── 025_runs_safe_result_preferred_mount.sql  <- 분석 결과 형식에 preferred_mount 추가(긴급 수정)
-│   │   ├── 027_service_redesign_p1.sql  <- 재설계 1/3
-│   │   ├── 028_service_redesign_agent.sql  <- 재설계 2/3
-│   │   └── 029_drop_google_pending.sql  <- 재설계 3/3
 │   ├── migrations/         <- 운영 DB 이전 SQL(이미 서비스 표가 있는 DB용, 자동 실행하지 않음)
 │   │   ├── MIGRATIONS.md   <- 폴더 설명, 적용 순서, 실행 전 점검, 풀러 · 백업 복원 안내, 되돌리기
 │   │   ├── precheck_1_before_expand.sql  <- expand 직전 읽기 전용 점검(개수만 출력)
@@ -696,25 +673,6 @@ SojaFit (proj3-b)
 │   ├── db/                 <- 운영 DB 손 작업
 │   │   ├── DB.md           <- 폴더 설명
 │   │   ├── gen_schema_docs.py  <- 서비스 표 정의서 · ERD(db/schema)를 DB의 pg_catalog에서 자동 생성(--check는 어긋남만 확인)
-│   │   ├── verify_chain/   <- 새 DB 기준선이 옛 체인 + 운영 이전 SQL 결과와 같은 구조인지 일회용 컨테이너로 확인(운영 DB 접속 없음)
-│   │   │   ├── VERIFY_CHAIN.md  <- 폴더 설명
-│   │   │   └── verify_chain.sh  <- 옛 체인 + 이전 SQL 결과 대 새 기준선 구조 비교(0줄), 옛 증분 체인 000~029와 비교, 되돌리기 뒤 처음 구조 · RLS · 함수 권한 비교(Postgres 16 · 17)
-│   │   ├── verify_redesign/  <- 운영 이전 SQL(db/migrations/)과 기준선을 일회용 Postgres 16 · 17에서 검증(운영 DB 접속 없음)
-│   │   │   ├── run_all.sh  <- 16 · 17 전체 검증
-│   │   │   ├── old_chain.sh  <- 기준선 이전 옛 체인(db/legacy 포함) 파일 목록을 번호순으로 출력
-│   │   │   ├── rd_test.sh  <- 현재 구조 → 표본 데이터 → expand → contract → 기준선과 구조 비교
-│   │   │   ├── rd_test2.sh  <- 새 제약 · 삭제 연쇄 · 청소 함수 동작
-│   │   │   ├── rd_test3.sh  <- contract 되돌리기(B2 → B1 → A)와 처음 구조 비교
-│   │   │   ├── rd_test4.sh  <- P1만 적용한 중간 상태에서 옛 삭제 경로 · 청소 함수
-│   │   │   ├── rd_test5.sh  <- expand만 적용 + 새 코드 행 + expand 되돌리기
-│   │   │   ├── rd_test7.sh  <- 백업 복원 왕복(pg_dump -Fc → 빈 DB pg_restore): 새 기준선 · 이전 SQL 뒤 · 되돌린 뒤 · 이전 전 옛 구조, 오류 0 · 행 수 동일
-│   │   │   ├── rd_test6.sh  <- 이전 SQL의 데이터 손실 가드: 정상 데이터는 통과, 위반 데이터(display_name 값 · 다른 snapshot · 승인 행 · 승인 대기 행)는 중단
-│   │   │   ├── lib/        <- 검증 보조 코드
-│   │   │   │   └── rd_struct.py  <- 서비스 표 구조를 정규화해 출력(비교용)
-│   │   │   └── sql/        <- 검증용 표본 데이터 · 체크포인트 대역 표
-│   │   │       ├── rd_sample.sql  <- 표본 데이터(옛 구조)
-│   │   │       ├── rd_sample_new.sql  <- 합성 데이터(새 기준선 구조, 백업 복원 시험용)
-│   │   │       └── rd_stub.sql  <- LangGraph 체크포인트 대역 표
 │   │   └── voyage_rollout.py  <- voyage-4-large 적용 점검·마이그레이션(db/008)·적재 검증(DB 변경은 migrate만)
 │   └── results/            <- 측정 원시 결과(평가 지표가 아님). <무엇>_<날짜>.json을 주제 폴더에
 │       ├── auth/           <- 로그인 경계·동시 scrypt
@@ -822,7 +780,7 @@ SojaFit (proj3-b)
     │   │   ├── schematic-search-verification-2026-11-15.md  <- CDFER·다이오드 검색 실검증과 한도 소진 시점의 미검증 항목
     │   │   ├── frontend-schematic-work-summary-2026-11-15.md  <- 프런트 오류·회로도 검색 개선 17개 작업과 검증 범위 공유 보고서
     │   │   └── grade-evidence-validation.md  <- 1등급 2등급 3등급 근거 흐름과 검증 범위
-    │   ├── db-redesign/    <- 서비스 DB 재설계 설계 문서(현재·목표 구조, 영향 지도). 검증 스크립트는 scripts/db/verify_redesign/
+    │   ├── db-redesign/    <- 서비스 DB 재설계 설계 문서(현재·목표 구조, 영향 지도). 검증 스크립트 scripts/db/verify_redesign/는 2026-12-03에 지움
     │   │   ├── summary.md      <- 검토용 요약 · 결정 항목(옛 REdesign.md)
     │   │   ├── as-is-erd.md    <- 현재 ERD(두 스키마의 이중 저장이 보이는 그림)
     │   │   ├── as-is-tables.md <- 재설계 전(옛 운영 DB) 서비스 표 25개의 정의서
@@ -914,7 +872,6 @@ SojaFit (proj3-b)
 | `data/circuits/` | [CIRCUITS.md](data/circuits/CIRCUITS.md) | 평가·문서 |
 | `data/demo/` | [DEMO.md](data/demo/DEMO.md) | 서비스·운영 |
 | `db/` | [DB.md](db/DB.md) | 서비스·운영 |
-| `db/legacy/` | [LEGACY.md](db/legacy/LEGACY.md) | 서비스·운영 |
 | `db/migrations/` | [MIGRATIONS.md](db/migrations/MIGRATIONS.md) | 서비스·운영 |
 | `db/manual/` | [MANUAL.md](db/manual/MANUAL.md) | 서비스·운영 |
 | `db/schema/` | [SCHEMA.md](db/schema/SCHEMA.md) | 서비스·운영 |
@@ -941,7 +898,6 @@ SojaFit (proj3-b)
 | `scripts/` | [SCRIPTS.md](scripts/SCRIPTS.md) | 각 모듈 담당 |
 | `scripts/auth/` | [AUTH.md](scripts/auth/AUTH.md) | 서비스·운영 |
 | `scripts/db/` | [DB.md](scripts/db/DB.md) | 서비스·운영 |
-| `scripts/db/verify_chain/` | [VERIFY_CHAIN.md](scripts/db/verify_chain/VERIFY_CHAIN.md) | 서비스·운영 |
 | `scripts/bit_search/` | [BIT_SEARCH.md](scripts/bit_search/BIT_SEARCH.md) | 서비스·운영 |
 | `scripts/langfuse/` | [LANGFUSE.md](scripts/langfuse/LANGFUSE.md) | 에이전트 |
 | `scripts/demo/` | [DEMO.md](scripts/demo/DEMO.md) | 서비스·운영 |

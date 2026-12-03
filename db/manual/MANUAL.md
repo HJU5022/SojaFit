@@ -13,5 +13,5 @@
 |---|---|---|
 | `MANUAL.md` | | 이 문서 |
 | `email_signup_cutover.sql` | 사람이 한 번 실행 | `029`와 새 코드를 검증한 뒤 적용하는 고정 시각 CHECK. 기존 계정을 보존하고 구버전 공개 가입 API의 인증 없는 신규 계정을 차단. 재실행해도 기준 시각 유지. 이전 리비전으로 되돌려도 이 제약은 유지 |
-| `004_create_business_tables.sql.draft` | 실행하지 않음 | 업무 테이블 11개의 옛 초안(Migration 1 초안). `db/legacy/018_projects.sql` · `019_conversations.sql` · `020_approvals_quotes.sql`이 업무 표를 만들어 대체했고, 초안의 `circuits`가 `018`과 충돌하므로 적용하지 않음(이력) |
+| `004_create_business_tables.sql.draft` | 실행하지 않음 | 업무 테이블 11개의 옛 초안(Migration 1 초안). 옛 증분 `018_projects.sql` · `019_conversations.sql` · `020_approvals_quotes.sql`(2026-12-03에 지움)이 업무 표를 만들어 대체했고, 초안의 `circuits`가 `018`과 충돌하므로 적용하지 않음(이력) |
 | `halfvec.sql.manual` | 기본 경로 아님 | `008_multi_dim_embeddings.sql` 도입 전 복제 DB에서 쓰던 `halfvec(1536)` 전환 · HNSW 제거 이력. 새 DB의 자동 초기화는 `008`의 차원 없는 `halfvec`을 사용 |

@@ -29,7 +29,7 @@
 3. `migrate_prod_2_contract_p1.sql` — 되돌릴 수 없는 삭제(스냅샷 복사본 · `display_name`).
 4. P2 새 코드 배포 → `migrate_prod_3_contract_p2.sql`. 선택 2b `migrate_prod_2b_optional_drop_dead_auth.sql`(구글 승인 대기 표 삭제)은 위 경고에 따라 실행하지 않는다.
 5. 되돌리기: `migrate_prod_4_rollback.sql`을 적용의 반대 순서(B2b → B2 → B1 → A)로 한 절씩. contract 뒤에는 코드보다 DB를 먼저 되돌린다(옛 코드가 지운 칸을 읽는다). 되돌린 회로 사본은 옛 코드가 읽는 `{components, nets}` 모양으로 복사된다. B1 끝의 셸 단계(`db/legacy/`의 옛 검사 · 청소 함수 재생성 + `REVOKE`)도 실행한다. 다시 만든 표는 RLS ON, 함수는 PUBLIC 실행 권한 없음으로 돌아온다.
-- 검증: `scripts/db/verify_chain/verify_chain.sh`가 일회용 Postgres 16 · 17에서 "옛 구조 + 이 SQL들 = 새 기준선", "되돌리기 뒤 = 처음 구조(RLS · 함수 권한 포함)"를 확인한다. 운영 DB에는 실행한 적이 없다.
+- 검증(11-11, 스크립트와 옛 체인 `db/legacy/`는 2026-12-03에 지웠고 로컬 태그 `freeze-2026-11-22`에 있다): `scripts/db/verify_chain/verify_chain.sh`가 일회용 Postgres 16 · 17에서 "옛 구조 + 이 SQL들 = 새 기준선", "되돌리기 뒤 = 처음 구조(RLS · 함수 권한 포함)"를 확인한다. 운영 DB에는 실행한 적이 없다.
 
 ## 실행 전 점검 (읽기 전용, 개수만 출력)
 단계마다 직전에 점검 파일을 돌려 "기대"와 다른 값이 없는지 본다. 모두 `BEGIN READ ONLY`이고 질문 · 답 · 이메일 같은 내용은 찍지 않고 개수(와 id)만 찍는다. 사용: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -f db/migrations/<파일>`
@@ -55,4 +55,4 @@ expand의 `DO` 사전점검(값 형식)과 contract의 데이터 손실 가드�
 - `2_contract_p1`: `users.display_name`에 값이 있으면 `app.ack_drop_display_name`, `quotes` · `approved_cases`의 snapshot이 `approvals.snapshot`과 다르면(NULL은 통과) 확인 변수로도 못 넘기고 중단.
 - `3_contract_p2`: `sojafit_agent.approvals`에 행이 있으면 `app.ack_drop_agent_approvals`, 되살릴 수 없는 `sojafit_agent.circuits` 사본(thread · public 회로로 이어지지 않음, `netlist`가 빈 글자가 아님, `filename`이 프로젝트 이름과 다름)이 있으면 `app.ack_drop_agent_circuits`.
 - `2b`: `auth_google_pending`에 행이 있으면 `app.ack_drop_google_pending`.
-- 시험: `scripts/db/verify_redesign/rd_test6.sh`가 가짜 운영 구조에서 정상 데이터는 통과하고 위반 데이터(품번 괄호 · 쉼표 · 전각 · 빈 문자열 포함)는 막히는 것을 확인한다.
+- 시험(11-11, 스크립트는 2026-12-03에 지움): `scripts/db/verify_redesign/rd_test6.sh`가 가짜 운영 구조에서 정상 데이터는 통과하고 위반 데이터(품번 괄호 · 쉼표 · 전각 · 빈 문자열 포함)는 막히는 것을 확인한다.

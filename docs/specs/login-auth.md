@@ -84,7 +84,7 @@
 | 클라이언트 IP | Cloud Run(`K_SERVICE` 있음)은 `X-Forwarded-For`의 마지막 값, 그 밖은 소켓 주소. IP 원문은 저장하지 않고 키 해시만 저장 | `client_ip` |
 | 로그인 실패 잠금 | 계정당·IP당 15분 집계 구간. 횟수는 SPEC 8.6절. 잠금 응답은 일반 실패와 같은 401. 로그인 성공은 IP 횟수를 지우지 않는다 | `auth_login_attempts`, `auth_login_ip_attempts` |
 | 가입 확정 IP 한도 | UTC 하루. 횟수는 SPEC 8.6절. 이메일 가입과 Google 가입이 공유 | `auth_signup_attempts`, `_signup_slot` |
-| LLM 토큰 한도 | 사용자·서비스 전체 하루 예약 합. 값은 SPEC 8.6절, 구현은 `backend/conversations/memory_service.py` | `db/legacy/022_token_limits.sql` |
+| LLM 토큰 한도 | 사용자·서비스 전체 하루 예약 합. 값은 SPEC 8.6절, 구현은 `backend/conversations/memory_service.py` | `db/020_service_baseline.sql` |
 
 로그인 이메일은 공백 없는 `local@domain.tld` 형태, 100자 이하다. 관리자 계정 목록은 로컬 부분을 첫 글자만 보이고 `***`로 가린다(예: `a***@example.test`). 형식이 깨진 기존 이메일은 목록 요청을 실패시키지 않고 `***`로 표시한다.
 
@@ -152,5 +152,5 @@
 - 직접 SMTP 호출의 응답 시간 차이는 숨기지 못한다(`backend/auth_email.py` 주석). 공개 규모 운영 시 내구성 있는 발송 큐가 필요하다. 개인 Gmail 계정의 발송 한도를 공유한다.
 - 계정별 잠금 악용(남이 일부러 실패를 쌓아 계정을 잠그는 일)은 방어하지 않는다.
 - IP 한도: 같은 NAT·통신사 뒤 사용자는 한 IP 한도를 나눠 쓰고, 여러 IP에서 나눠 보내는 요청은 IP 한도로 막지 못한다. Cloud Run 앞에 외부 부하분산기를 두면 IP 판단 규칙을 다시 정해야 한다.
-- 기존 DB에 로그인 실패 제한을 적용하려면 `db/legacy/005_auth_attempt_window.sql`, `db/legacy/006_user_roles.sql`, `db/legacy/021_auth_ip_limits.sql`을 앱 배포 전에 적용해야 한다(표가 없으면 로그인이 503).
+- 로그인 실패 제한 표는 새 DB에서는 기준선(`db/020_service_baseline.sql`)이 만든다. 옛 증분 `005` · `006` · `021`은 2026-12-03에 지웠다(로컬 태그 `freeze-2026-11-22`에 있음). 표가 없으면 로그인이 503이다.
 - `auth.signup`(직접 가입 헬퍼)과 `google_admin_session`은 HTTP 경로가 쓰지 않는 코드다(`backend/auth.py`). 시험은 `signup` 헬퍼를 호출한다.

@@ -7,7 +7,7 @@
 - [왜] 시험마다 003 · 005 · 018 같은 파일 이름을 하드코딩했더니 SQL이 바뀔 때마다 시험 7개를 고쳤다. 지금은 기준선 한 파일이고 compose initdb와 CI도 같은 파일을 쓴다.
 - [주의] 한 DB(스키마)에 한 번만 적용한다(CREATE TABLE이 다시 실행되면 실패). 기준선은 `-- @@AGENT@@` 줄을 경계로 앞은 public 표(스키마 이름 없음, 격리 스키마에 들어감),
   뒤는 sojafit_agent와 `public.`을 이름으로 부르는 부분이다. 그래서 agent=True는 격리 스키마에서 쓰지 않는다.
-- 뺀 것: 026(공개 역할 권한 · RLS, test_public_grants가 따로 시험), 코퍼스 000 · 002 · 008 · 009 · 012(RAG 시험이 따로 적용), 옛 증분 파일(db/legacy/, 이력용).
+- 뺀 것: 026(공개 역할 권한 · RLS, test_public_grants가 따로 시험), 코퍼스 000 · 002 · 008 · 009 · 012(RAG 시험이 따로 적용).
 """
 import re
 from pathlib import Path
