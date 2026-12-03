@@ -42,7 +42,7 @@ def test_exhausted_runtime_budget_does_not_invoke_provider(monkeypatch):
     budget.reserve('first', output_tokens=0)
     from backend.graph.nodes import Answer
     with llm.evaluation_limits(budget), pytest.raises(llm.EvaluationLimitError):
-        llm._openrouter_call('system', 'user', Answer)
+        llm._api_call('system', 'user', Answer)
 from pydantic import BaseModel
 
 from backend.services import llm
@@ -154,10 +154,10 @@ def test_chat_retries_connection_error_within_the_same_limit(monkeypatch):
             raise APIConnectionError(request=httpx.Request("POST", "https://example.test"))
         return Route(kind="role")
     monkeypatch.setattr(llm, "LLM_PROVIDER", "openrouter")
-    monkeypatch.setattr(llm, "_openrouter_call", fake_call)
+    monkeypatch.setattr(llm, "_api_call", fake_call)
     assert llm.chat("sys", "q", Route) == Route(kind="role") and len(calls) == 3
     calls.clear()
-    monkeypatch.setattr(llm, "_openrouter_call", lambda *a: calls.append(1) or (_ for _ in ()).throw(
+    monkeypatch.setattr(llm, "_api_call", lambda *a: calls.append(1) or (_ for _ in ()).throw(
         APIConnectionError(request=httpx.Request("POST", "https://example.test"))))
     with pytest.raises(APIConnectionError):
         llm.chat("sys", "q", Route)
@@ -177,7 +177,7 @@ def test_node_chat_retries_model_timeout_within_the_same_limit(monkeypatch):
         calls.append(1)
         raise APITimeoutError(request=httpx.Request("POST", "https://openrouter.ai/api/v1/chat"))
 
-    monkeypatch.setattr(llm, "_openrouter_call", timeout)
+    monkeypatch.setattr(llm, "_api_call", timeout)
     with pytest.raises(APITimeoutError):
         llm.node_chat("route", "system", "user", Route)
     assert len(calls) == 3
@@ -202,7 +202,7 @@ def test_node_chat_retries_model_rate_limit_within_the_same_limit(monkeypatch):
         calls.append(1)
         raise _status_error(RateLimitError, 429)
 
-    monkeypatch.setattr(llm, "_openrouter_call", rate_limited)
+    monkeypatch.setattr(llm, "_api_call", rate_limited)
     with pytest.raises(RateLimitError):
         llm.node_chat("route", "system", "user", Route)
     assert len(calls) == 3 and sleeps == [1, 2]
@@ -222,7 +222,7 @@ def test_chat_recovers_after_transient_provider_status(monkeypatch, status):
             raise _status_error(RateLimitError if status == 429 else InternalServerError, status)
         return Route(kind="role")
 
-    monkeypatch.setattr(llm, "_openrouter_call", flaky)
+    monkeypatch.setattr(llm, "_api_call", flaky)
     assert llm.chat("sys", "q", Route) == Route(kind="role") and len(calls) == 3
 
 
@@ -239,7 +239,7 @@ def test_chat_does_not_retry_permanent_provider_status(monkeypatch, status):
         calls.append(1)
         raise _status_error(APIStatusError, status)
 
-    monkeypatch.setattr(llm, "_openrouter_call", refused)
+    monkeypatch.setattr(llm, "_api_call", refused)
     with pytest.raises(APIStatusError):
         llm.chat("sys", "q", Route)
     assert len(calls) == 1
@@ -659,3 +659,114 @@ def test_voyage_reuses_one_client_with_per_request_timeout_and_headers(monkeypat
     llm.voyage_embed(["b"], "query")
     assert len(made) == 1 and [k["timeout"] for k in seen] == [180, 180]  # client 하나를 재사용하고 요청마다 timeout을 준다
     assert seen[0]["headers"] == {"Authorization": "Bearer fake-key"}
+
+
+def _anthropic_direct(monkeypatch, answer='{"kind": "role"}', errors=(), usage=None):
+    """Anthropic 직접 경로를 켜고 ChatAnthropic의 HTTP 보내기(_create)만 가짜로 바꾼다. errors를 차례로 낸 뒤 답하고, 보낸 요청 본문 목록을 돌려준다."""
+    from anthropic.types import Message
+    from langchain_anthropic import ChatAnthropic
+    payloads, pending = [], list(errors)
+
+    def create(self, payload):
+        payloads.append(payload)
+        if pending:
+            raise pending.pop(0)
+        # [왜] Sonnet은 생각을 끌 수 없어 생각 블록이 답 앞에 온다. 답(JSON) 글자만 읽는지 함께 본다
+        message = Message.model_validate({
+            "id": "msg_test", "type": "message", "role": "assistant", "model": payload["model"],
+            "content": [{"type": "thinking", "thinking": "", "signature": "sig"}, {"type": "text", "text": answer}],
+            "stop_reason": "end_turn", "stop_sequence": None,
+            "usage": usage or {"input_tokens": 10, "output_tokens": 5, "cache_read_input_tokens": 7}})
+        return SimpleNamespace(parse=lambda: message)
+
+    monkeypatch.setattr(llm, "LLM_PROVIDER", "anthropic")
+    monkeypatch.setattr(llm, "LLM_MODEL_OVERRIDE", None)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setattr(llm.time, "sleep", lambda *_: None)
+    monkeypatch.setattr(ChatAnthropic, "_create", create)
+    llm._anthropic_chat_model.cache_clear()
+    return payloads
+
+
+def test_anthropic_path_maps_model_and_sends_thinking_cache_and_json_schema(monkeypatch):
+    """내부 이름을 API ID로 바꾸고, Haiku는 생각 끔 · Sonnet은 effort low, 지시문 캐시 · json_schema 출력 · temperature 없음으로 보낸다."""
+    payloads = _anthropic_direct(monkeypatch)
+    assert llm.node_chat("route", "sys", "q", Route) == Route(kind="role")
+    assert llm.node_chat("synth", "sys", "q", Route) == Route(kind="role")
+    haiku, sonnet = payloads
+    assert haiku["model"] == "claude-haiku-5-5" and sonnet["model"] == "claude-sonnet-5-5"
+    assert haiku["thinking"] == {"type": "disabled"} and "effort" not in haiku["output_config"]
+    assert sonnet["thinking"] == {"type": "adaptive"} and sonnet["output_config"]["effort"] == "low"
+    for payload in payloads:
+        assert payload["output_config"]["format"]["type"] == "json_schema"
+        assert payload["system"] == [{"type": "text", "text": "sys", "cache_control": {"type": "ephemeral"}}]
+        assert payload["max_tokens"] == 4096 and "temperature" not in payload
+    assert llm._anthropic_chat_model(HAIKU).max_retries == 0  # 재시도는 chat()의 상한 하나로만 센다
+
+
+def test_anthropic_path_takes_budget_limits_and_sends_png_as_image_block(monkeypatch):
+    payloads = _anthropic_direct(monkeypatch)
+    budget = llm.EvaluationBudget(max_calls=2, max_usd=1, max_seconds=30, prompt_rate=1e-7, completion_rate=5e-7, max_tokens=512)
+    with llm.evaluation_limits(budget):
+        llm.node_chat("docs_answer", "sys", "caption", Route, image=b"\x89PNG\r\n\x1a\nexample")
+    payload = payloads[0]
+    assert budget.calls == 1 and payload["max_tokens"] == 512 and 0 < payload["timeout"] <= 30
+    text, image = payload["messages"][0]["content"]
+    assert text == {"type": "text", "text": "caption"}
+    assert image["type"] == "image" and image["source"]["type"] == "base64" and image["source"]["media_type"] == "image/png"
+
+
+def test_anthropic_path_refuses_models_it_cannot_serve(monkeypatch):
+    _anthropic_direct(monkeypatch)
+    with pytest.raises(ValueError, match="Anthropic"):
+        llm._anthropic_chat_model(LUNA)  # Luna는 OpenRouter에만 있다
+
+
+def _anthropic_sdk_error(status):
+    """SDK가 HTTP 상태별로 내는 예외(429 RateLimitError, 529 OverloadedError 등)를 만든다. status가 None이면 시간 초과."""
+    import anthropic
+    import httpx
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    if status is None:
+        return anthropic.APITimeoutError(request=request)
+    return anthropic.Anthropic(api_key="test")._make_status_error(f"synthetic {status}", body=None,
+                                                                   response=httpx.Response(status, request=request))
+
+
+@pytest.mark.parametrize("status", [429, 500, 529, None], ids=["rate-limit", "server", "overloaded", "timeout"])
+def test_chat_retries_transient_anthropic_errors_within_the_same_limit(monkeypatch, status):
+    """ChatAnthropic이 SDK 예외를 LangChain 예외로 바꿔 올려도, 일시 오류는 같은 상한(첫 호출 + 재시도 2) 안에서 다시 부른다."""
+    payloads = _anthropic_direct(monkeypatch, errors=[_anthropic_sdk_error(status)] * 2)
+    assert llm.chat("sys", "q", Route) == Route(kind="role") and len(payloads) == 3
+    payloads = _anthropic_direct(monkeypatch, errors=[_anthropic_sdk_error(status)] * 5)
+    with pytest.raises(Exception) as raised:
+        llm.chat("sys", "q", Route)
+    assert len(payloads) == 3 and llm.is_llm_failure(raised.value)  # 끝내 실패하면 에이전트가 실패 보고로 받는 공급자 오류다
+
+
+@pytest.mark.parametrize("status", [400, 401, 404])
+def test_chat_does_not_retry_permanent_anthropic_status(monkeypatch, status):
+    payloads = _anthropic_direct(monkeypatch, errors=[_anthropic_sdk_error(status)])
+    monkeypatch.setattr(llm.time, "sleep", lambda *_: pytest.fail("permanent errors must not wait"))
+    with pytest.raises(Exception) as raised:
+        llm.chat("sys", "q", Route)
+    assert len(payloads) == 1 and llm.is_llm_failure(raised.value)
+
+
+def test_anthropic_cost_follows_official_rates_through_the_real_usage_path(monkeypatch):
+    """비용을 보고하지 않는 Anthropic 호출은 StageRecorder가 토큰 × 공식 단가로 계산한다. 정답은 12-03 소액 확인의 두 행(캐시 쓰기 · 읽기)이다."""
+    from evals.runners.stage_timing import StageRecorder
+    write = {"input_tokens": 367, "output_tokens": 164, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 11059,
+             "cache_creation": {"ephemeral_5m_input_tokens": 11059, "ephemeral_1h_input_tokens": 0}}
+    read = {"input_tokens": 367, "output_tokens": 194, "cache_read_input_tokens": 11059, "cache_creation_input_tokens": 0}
+    recorder = StageRecorder()
+    for usage in (write, read):
+        _anthropic_direct(monkeypatch, usage=usage)
+        llm._anthropic_chat_model(HAIKU).invoke("q", config={"callbacks": [recorder]})
+    assert [round(call["cost_usd"], 6) for call in recorder.llm_calls] == [0.001501, 0.000244]
+    assert recorder.llm_calls[1]["cached_tokens"] == 11059
+    # [왜] Sonnet 5.5의 캐시 읽기는 입력 단가의 0.1배가 아니라 $0.10/M(입력의 1/20)이다
+    assert llm.anthropic_cost("claude-sonnet-5-5", {"input_tokens": 1000, "output_tokens": 0,
+                                                    "input_token_details": {"cache_read": 1000}}) == pytest.approx(1000 * 0.10e-6)
+    assert llm.anthropic_cost(HAIKU, {"input_tokens": 1, "output_tokens": 1}) is None  # OpenRouter 이름은 계산하지 않는다(보고값만 쓴다)
+    assert llm.anthropic_cost("claude-haiku-5-5", {"input_tokens": 100001, "output_tokens": 1}) is None  # 가격 구간이 바뀌는 입력은 짐작하지 않는다

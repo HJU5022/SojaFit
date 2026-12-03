@@ -122,7 +122,8 @@ def main(dataset_path: str, out_dir: str, sets: int = 3, p95_limit: float = 10.0
                                'llm_calls': (float(row['llm_calls']), 'NUMERIC', '기록된 모델 호출 수'),
                                'latency_s': (row['latency_s'], 'NUMERIC', None)})
                 if row['cost_usd'] is not None:
-                    scores['cost_usd'] = (row['cost_usd'], 'NUMERIC', '공급자 보고 LLM 비용 합계(USD)')
+                    scores['cost_usd'] = (row['cost_usd'], 'NUMERIC', '토큰 × 공식 단가로 계산한 LLM 비용 합계(USD)' if llm.LLM_PROVIDER == 'anthropic'
+                                          else '공급자 보고 LLM 비용 합계(USD)')
                 # [왜] G6·강의 03강: 규칙 채점과 나란히 RAGAS Faithfulness·Context Precision을 같은 trace에 붙인다
                 if 'error' not in row:
                     try:
@@ -149,7 +150,7 @@ def main(dataset_path: str, out_dir: str, sets: int = 3, p95_limit: float = 10.0
                        'stopped_at': next((r['id'] for r in rows if not r['pass']), None),
                        'model_env': {k: os.getenv(k, '') for k in ('LAB_THINKING', 'LAB_THINKING_ON', 'LAB_NODE_MODELS', 'LAB_EFFORT', 'DEMO_MODE', 'EVAL_WEB', 'WEB_PREFETCH')},  # [왜] DEMO_MODE=1이면 검색이 Voyage 없이 BM25만 돈다. 비교 가능한 실행인지 결과 파일만 보고 알 수 있게 남긴다(11-13 citecheck가 DEMO_MODE=1로 돈 일)
                        'db': os.getenv('DATABASE_URL', '').rsplit('/', 1)[-1],  # DB 이름만(접속 정보는 남기지 않는다)
-                       'llm_provider': llm.LLM_PROVIDER, 'claude_direct': llm.LLM_PROVIDER == 'openrouter' and bool(os.getenv('ANTHROPIC_API_KEY')),  # [왜] Anthropic 직통인지 OpenRouter인지(응답 시간이 다르다). claude_cli는 키를 빼고 구독으로 부르므로 직통이 아니다
+                       'llm_provider': llm.LLM_PROVIDER, 'claude_direct': llm.LLM_PROVIDER == 'anthropic',  # [왜] Anthropic 직통인지 OpenRouter인지(응답 시간이 다르다). 12-03부터 LLM_PROVIDER=anthropic일 때만 직통이다
                        'git': _git_rev()}
             (out / f'set{s}.json').write_text(json.dumps({'summary': summary, 'rows': rows}, ensure_ascii=False, indent=1) + '\n',
                                                encoding='utf-8')

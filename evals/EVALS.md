@@ -36,7 +36,7 @@
 | 동결 해시 검사 | `uv run python evals/runners/freeze.py --check` | 무료 | 없음 | 화면 |
 | 인젝션 저장 결과 기준 검사 | `uv run python -m evals.runners.check_injection_result` | 무료 | 없음 | 화면. 위반이면 종료 코드 1 |
 | v1 검색 지표 | `uv run python -m evals.runners.run_retrieval evals/dataset_v1.jsonl evals/results/retrieval/retrieval.json 5 <hybrid\|dense\|bm25>` | `bm25`는 DB 읽기만. `hybrid`·`dense`는 임베딩 API 호출(유료) | `DATABASE_URL`, 임베딩 키, `DEMO_MODE=0` | 두 번째 인자 경로. 컨테이너 실행형: `evals/results/d10/README.md` |
-| v3 게이트 실행 | `uv run python -m evals.runners.run_gate evals/dataset_v3.jsonl --out eval-out --sets 1 --keep-going` | 유료(OpenRouter·Voyage·Langfuse). 세트당 약 $0.05는 `eval-live.yml` 머리 주석의 값 | `LLM_PROVIDER=openrouter`, `OPENROUTER_API_KEY`, `VOYAGE_API_KEY`, `DATABASE_URL`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | `eval-out/set<n>.json` |
+| v3 게이트 실행 | `uv run python -m evals.runners.run_gate evals/dataset_v3.jsonl --out eval-out --sets 1 --keep-going` | 유료(OpenRouter 또는 Anthropic · Voyage · Langfuse). 세트당 약 $0.05는 `eval-live.yml` 머리 주석의 값. 개인 사본은 2026-12-03부터 `LLM_PROVIDER=anthropic`(`ANTHROPIC_API_KEY`)으로 재고, 비용은 토큰 × 공식 단가로 계산한다. RAGAS 채점은 `OPENROUTER_API_KEY`로 따로 불러 오래 걸리므로 기록값 측정은 `RAGAS_ENABLED=0`으로 돈다 | `LLM_PROVIDER=openrouter`, `OPENROUTER_API_KEY`, `VOYAGE_API_KEY`, `DATABASE_URL`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | `eval-out/set<n>.json` |
 | v3 게이트 집계 | `uv run python -m evals.runners.gate_report evals/dataset_v3.jsonl eval-out` | 무료 | 위 실행의 `eval-out/` | `eval-out/report.json`. 기준 미달이면 종료 코드 1 |
 
 - v3 게이트 두 명령은 `.github/workflows/eval-live.yml`(수동 실행 `workflow_dispatch`, 입력 `sets` 기본 1)이 그대로 실행한다.

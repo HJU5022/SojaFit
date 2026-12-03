@@ -85,7 +85,7 @@ def test_budget_preserves_langfuse_invocation_config(monkeypatch):
         answer: str
 
     with llm.evaluation_limits(llm.EvaluationBudget(1, 1, 60, 0.000001, 0.000001)):
-        llm._openrouter_call("system", "user", Schema)
+        llm._api_call("system", "user", Schema)
     assert seen["config"] is sentinel
     assert seen["max_tokens"] == 1024 and seen["timeout"] <= 45
 

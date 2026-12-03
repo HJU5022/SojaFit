@@ -200,7 +200,7 @@ def observed_budget(budget, observer):
     if not _SESSION_LOCK.acquire(blocking=False):
         raise RuntimeError('Observation sessions must not overlap')
     original_callback = budget.on_reserve
-    call, post = llm._openrouter_call, httpx.post
+    call, post = llm._api_call, httpx.post
 
     def require_context():
         if llm._evaluation_budget.get() is not budget:
@@ -243,7 +243,7 @@ def observed_budget(budget, observer):
     # Non-None callback enables the existing Voyage reservation and retry timeout path.
     budget.on_reserve = reserved
     try:
-        with llm.evaluation_limits(budget), patch.object(llm, '_openrouter_call', model), \
+        with llm.evaluation_limits(budget), patch.object(llm, '_api_call', model), \
                 patch.object(httpx, 'post', voyage):
             yield
     finally:

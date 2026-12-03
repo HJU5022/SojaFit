@@ -1,5 +1,34 @@
 # jeongun 작업 기록
 
+## 2026-12-03 공급자 바꾸기: Anthropic API 직접 호출 창구와 소액 확인
+- 결정(정운, 12-03): 개인 사본의 에이전트 보강은 LLM을 OpenRouter 대신 정운의 Anthropic Console 키로 직접 부른다. 키는 모델 목록 조회(무료)로 살아 있음을 확인했다. 라이브러리 추가(`langchain-anthropic` 1.7.13, 딸려 온 `anthropic` 2.16.0, `langchain-core` 1.7.7 → 1.8.5)도 정운이 승인했다.
+- 바꾼 것
+  - `llm.py`: `LLM_PROVIDER=anthropic`이면 `ChatAnthropic`으로 부른다(기본값은 그대로 `openrouter`). 내부 모델 이름(`anthropic/claude-haiku-5.5` 등)은 노드 표 · 단가표 · Langfuse에 그대로 두고, API에 보낼 때만 `claude-haiku-5-5` · `claude-sonnet-5-5`로 바꾼다. 라이브러리 재시도 0(상한은 `chat()` 하나), temperature 없음(5.5 모델은 기본값이 아니면 400), Haiku는 생각 끔, Sonnet은 adaptive + effort low, 구조화 출력은 json_schema(도구 강제 호출은 Sonnet 5.5가 400). 지시문 캐시 · 그림 입력 · 예산 · Langfuse 검사는 OpenRouter와 같은 방식으로 적용한다. anthropic 예외도 같은 재시도 상한과 실패 분류(`is_upstream_error`)에 넣었다.
+  - 함수 이름 `_openrouter_call` → `_api_call`(이제 두 공급자를 부른다). 이 이름을 쓰던 `langfuse_prompts.py` 설명 줄 · `run_injection_preflight.py` · 시험 3개를 함께 고쳤다.
+  - 평가 기록: `run_gate`의 `claude_direct`를 `LLM_PROVIDER == 'anthropic'`으로 바꿨다(예전 식은 OpenRouter 실행인데 `.env`에 Anthropic 키만 있어도 참이 됐다). `run_graph.evaluation_metadata`의 모델 칸이 anthropic일 때 `claude-cli:`로 찍히던 것을 고쳤다. `stage_timing`이 Anthropic의 캐시 읽기 토큰(`cache_read`)도 남긴다.
+  - `MODEL_RATES` 주석: Anthropic 직접 단가도 같다(Haiku 5.5 $0.10/$0.50, Sonnet 5.5 $2/$10 per 1M, Anthropic 문서).
+  - 비용 계산(결정: 정운이 "6단계까지 한 번에" 진행하라고 해 추천안인 토큰 × 단가 계산으로 정함): Anthropic은 응답에 비용을 싣지 않아 `llm.anthropic_cost`가 usage로 계산하고 `StageRecorder`가 비용이 없을 때만 부른다. 캐시 단가는 모델별로 따로 둔다(Haiku 읽기 $0.01/M · 5분 쓰기 $0.125/M, Sonnet 읽기 $0.10/M · 5분 쓰기 $2.50/M, Anthropic 문서). 표에 없는 모델 · 1시간 캐시 · 10만 토큰 초과는 None. `run_gate`의 Langfuse 비용 점수 설명을 "계산한 비용"으로 바꿨다.
+  - 문서: SPEC 2절(공급자 줄, 생각 줄)과 5절 비용 두 줄, ADR 0010 "일부 바뀜(12-03)", `.env.example`(LLM 블록 설명과 `ANTHROPIC_API_KEY=`), `evals/EVALS.md` 게이트 실행 줄, `backend/services/SERVICES.md`, `docs/specs/agent-upgrade.md`(조각 0-1 줄, 가정 표의 키 · DB 결과).
+- 확인 [실측]
+  - 새 시험 11개: 비용 계산(아래 소액 확인의 두 행을 정답으로, 실제 `ChatAnthropic` usage 경로로), 요청 본문(모델 ID · 생각 · json_schema · 지시문 캐시 · temperature 없음), 그림 블록, 예산의 출력 상한 · 시간 제한, 표에 없는 모델 거절, ChatAnthropic이 SDK 예외를 바꿔 올리는 경계에서 429 · 500 · 529 · 시간 초과는 3번 안에 다시 부르고 400 · 401 · 404는 1번에 멈춤.
+  - DB 없이 전체 `pytest`: 2936 통과, 13 실패(맥 환경 요인 `tests/projects/test_schematic_render.py`), 202 건너뜀. `uv lock --check` 통과.
+  - 노드 답 형식 14종(Plan · FollowUpPlan · Synth · DocsAnswer · PdfAnswer · PdfOnlyAnswer · RecoveryFigure · JudgeRead · Picks · CardRead · SchematicDialogueReply · Route · Rewrite · Answer)을 Anthropic json_schema로 바꿔 봤다. 모두 변환된다. 글자 수 · 개수 상한과 `JudgeRead.role` 패턴 같은 제약은 생성 때 강제되지 않고 설명으로 옮겨져, 받은 뒤 Pydantic이 검사한다(어기면 형식 재시도를 쓴다).
+  - 소액 유료 확인(정운 승인, 예산 상한 호출 12번 · 예약 0.5달러 · 300초). v3-01 입력으로 실제 노드 프롬프트를 5번 불렀다. DB · 검색 · Langfuse는 끄고 돌렸다(`DATABASE_URL`, `LANGFUSE_*_KEY`를 빈 값으로).
+    - 명령: `LLM_PROVIDER=anthropic DATABASE_URL= LANGFUSE_PUBLIC_KEY= LANGFUSE_SECRET_KEY= PYTHONPATH=. uv run --no-sync python ~/.local/share/ai-work/sojafit-anthropic/smoke_anthropic.py`(레포 밖 스크립트)
+
+| 호출 | 모델 | 시간 | 입력 / 출력 토큰 | 캐시 읽기 / 쓰기 | 비용(계산) |
+|---|---|---|---|---|---|
+| Supervisor 계획 | Haiku 5.5 | 7.31초 | 367 / 164 | 0 / 11,059 | $0.0015 |
+| Supervisor 계획(같은 입력 다시) | Haiku 5.5 | 1.89초 | 367 / 194 | 11,059 / 0 | $0.0002 |
+| 판정 읽기 | Haiku 5.5 | 11.36초 | 3,685 / 407 | 0 / 6,780 | $0.0014 |
+| 종합 | Sonnet 5.5 | 3.81초 | 150 / 243 | 0 / 1,166 | $0.0056 |
+| 그림 읽기(PNG) | Haiku 5.5 | 3.06초 | 365 / 156 | 0 / 4,223 | $0.0006 |
+
+  - 다섯 번 모두 첫 시도에 형식대로 왔다(재시도 0). 합계 약 0.0095달러(토큰 × 공식 단가로 계산, Console 청구액은 보지 않음). Sonnet 답에는 생각 블록이 없었다(effort low에서 생각하지 않음).
+- 해석 [추정]: 같은 입력의 두 번째 호출이 7.31 → 1.89초로 준 것은 캐시 적중과 첫 호출의 준비 비용 때문으로 보인다. OpenRouter보다 빠른지는 아직 모른다(같은 날 같은 입력으로 재야 한다).
+- 확인 못 한 것: Langfuse 프롬프트 세션(`bind_prompt`)을 켠 Anthropic 호출, DB가 필요한 시험(Docker Desktop이 멈춰 있음), 그래프 전체 흐름, Console의 호출 한도(Limits).
+- 다음 할 일: v3 50문항 기준선(Anthropic)을 사전 등록하고 잰다. `docs/reference/team-contract.md`는 환경변수를 `.env.example`로 넘기므로 고치지 않았다.
+
 ## 2026-12-03 조각 0 마무리 2: 제출이 끝난 제출물 9개를 지움
 - 결정(정운, 12-03): 추천한 범위대로 지운다. Langfuse 캡처는 01 ~ 03을 남긴다(G6 증거로 GATES가 7장 모두를 가리키고 있어, 지울 것을 04 · 07로 줄였다).
 - 지운 것: `demo_script.md`(녹화 전 계획, 영상이 있음), `submission_checklist.md`(11-17 제출 확인용), `portfolio.md`(양식), 조원 포트폴리오 `portfolio-osc` · `portfolio-sth`의 md와 PDF, Langfuse `04`(05와 같은 트레이스의 머리) · `07`(홈 대시보드). 되살릴 곳은 로컬 태그 `freeze-2026-11-22`.
