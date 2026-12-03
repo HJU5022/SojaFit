@@ -29,6 +29,7 @@ dependencies = [
     "cairosvg>=2.7,<3",
     "pypdfium2>=4.30",
     "langid>=1.1.6",
+    "langchain-anthropic>=1.7.13",         # Anthropic API 직접 호출(에이전트 보강, 12-03 정운 승인)
 ]
 
 [dependency-groups]

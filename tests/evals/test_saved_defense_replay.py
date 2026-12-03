@@ -36,7 +36,7 @@ def no_external_calls(monkeypatch):
     from backend.services import llm
     def forbidden(*_a, **_kw):
         pytest.fail('External/model/DB call forbidden in saved-response replay')
-    for name in ('node_chat', '_openrouter_call', '_cli_call', 'voyage_embed', 'voyage_rerank'):
+    for name in ('node_chat', '_api_call', '_cli_call', 'voyage_embed', 'voyage_rerank'):
         if hasattr(llm, name):
             monkeypatch.setattr(llm, name, forbidden)
     monkeypatch.setattr(baseline, 'preflight', forbidden)

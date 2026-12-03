@@ -10,8 +10,8 @@ Voyage(검색): `voyage_embed`(질문 임베딩 voyage-4-large 1024차원), `voy
 [왜] 호출을 한 곳에 모아야 그래프 노드가 openai를 직접 import하지 않고, 재시도 상한과 키 한도(조당 30달러)를 한 곳에서 지킨다.
 Langfuse: 명시적인 프롬프트 세션에서는 고정 버전 검증과 노드 추적을 켠다. 그래프 평가 실행(`evals/runners/run_graph.py`)은 별도 CallbackHandler를 쓴다.
 모델: 노드마다 `langfuse_prompts.NODE_MODELS` 표의 모델을 쓴다(시작값, 최종 아님). 환경변수 LLM_MODEL을 정하면 모든 노드가 그 모델 하나를 쓴다(예: 11-04 기준선 재현).
-읽는 환경변수: DEMO_MODE, LLM_PROVIDER(openrouter | claude_cli), LLM_MODEL, LLM_CLI_MODEL,
-OPENROUTER_API_KEY, OPENAI_API_KEY(임베딩), VOYAGE_API_KEY(검색 임베딩·리랭크), LANGFUSE_BASE_URL(없으면 LANGFUSE_HOST를 옮겨 씀). .env는 load_dotenv로 읽는다.
+읽는 환경변수: DEMO_MODE, LLM_PROVIDER(openrouter | anthropic | claude_cli), LLM_MODEL, LLM_CLI_MODEL,
+OPENROUTER_API_KEY, ANTHROPIC_API_KEY(LLM_PROVIDER=anthropic), OPENAI_API_KEY(임베딩), VOYAGE_API_KEY(검색 임베딩·리랭크), LANGFUSE_BASE_URL(없으면 LANGFUSE_HOST를 옮겨 씀). .env는 load_dotenv로 읽는다.
 """
 import json
 import base64
@@ -40,8 +40,10 @@ if os.getenv("LANGFUSE_BASE_URL"):
 
 DEMO_MODE = os.getenv("DEMO_MODE", "1") == "1"
 
-# 그래프 LLM(ADR 0010). openrouter는 기록용 측정과 서비스, claude_cli는 개발 중 반복 테스트(같은 모델을 구독으로)
+# 그래프 LLM(ADR 0010). openrouter는 기록용 측정과 서비스, anthropic은 Anthropic API 직접 호출(개인 사본의 에이전트 보강),
+# claude_cli는 개발 중 반복 테스트(같은 모델을 구독으로)
 LLM_PROVIDER = os.getenv("LLM_PROVIDER") or "openrouter"
+API_PROVIDERS = ("openrouter", "anthropic")  # API 키로 부르는 공급자. 구조화 출력 · 예산 · 그림 입력 · Langfuse 기록을 같은 방식으로 쓴다
 LLM_MODEL_OVERRIDE = os.getenv("LLM_MODEL") or None  # [왜] 설정하면 모든 노드가 이 모델 하나를 쓴다(노드별 표보다 우선)
 LLM_MODEL = LLM_MODEL_OVERRIDE or "anthropic/claude-haiku-5.5"  # 노드 밖 호출과 기록용 기본 모델
 LLM_CLI_MODEL = os.getenv("LLM_CLI_MODEL") or "haiku"
@@ -57,12 +59,14 @@ class UpstreamError(RuntimeError):
 
 
 def is_upstream_error(error: BaseException) -> bool:
-    """LLM · 임베딩 공급자(OpenRouter · OpenAI · Voyage)가 실패했거나 연결이 끊겼으면 True(분석 실패 502 · 503 가르기, ADR 0019)."""
-    # [왜] openai SDK 예외는 이 모듈만 import한다(AGENTS.md 지킬 것 2). LangChain ChatOpenAI는 openai 예외를 감싸지 않고 올린다
+    """LLM · 임베딩 공급자(OpenRouter · Anthropic · OpenAI · Voyage)가 실패했거나 연결이 끊겼으면 True(분석 실패 502 · 503 가르기, ADR 0019)."""
+    # [왜] openai · anthropic SDK 예외는 이 모듈만 import한다(AGENTS.md 지킬 것 2). LangChain ChatOpenAI는 openai 예외를 감싸지 않고 올리고,
+    #      LangChain ChatAnthropic은 anthropic 예외의 하위 클래스로 바꿔 올린다
+    import anthropic
     import httpx
     from openai import APIError  # 연결 끊김 · 시간 초과(APIConnectionError)와 공급자 오류 상태(APIStatusError)의 공통 부모
 
-    return isinstance(error, (UpstreamError, APIError, httpx.HTTPError))  # httpx: Voyage 호출의 연결 · 시간 초과
+    return isinstance(error, (UpstreamError, APIError, anthropic.APIError, httpx.HTTPError))  # httpx: Voyage 호출의 연결 · 시간 초과
 
 
 class LLMFormatError(ValueError):
@@ -87,6 +91,7 @@ class EvaluationFormatError(RuntimeError):
 
 # 서비스 예약에 쓰는 모델별 OpenRouter 단가(토큰당 USD): (입력, 출력, 가격 구간). 출처는 11-10 실행 전 확인한 OpenRouter 가격
 # (evals/results/threads/claim_consistency_live_2026-11-10.json의 preflight.pricing). 키는 langfuse_prompts.HAIKU · SONNET과 같다.
+# Anthropic 직접 호출(LLM_PROVIDER=anthropic)의 단가도 같다(Haiku 5.5 $0.10/$0.50, 10만 토큰 초과 $0.50/$2.50, Sonnet 5.5 $2/$10 per 1M, 12-03 Anthropic 문서 확인).
 # shortcut: 단가를 코드에 고정했다. OpenRouter 가격이 오르면 예약이 실제보다 적어질 수 있으니 모델이나 가격이 바뀌면 이 표를 같이 고친다
 MODEL_RATES = {
     "anthropic/claude-haiku-5.5": (0.0000001, 0.0000005, ({"min_prompt_tokens": 100000, "prompt": "0.0000005", "completion": "0.0000025"},)),
@@ -321,6 +326,58 @@ def _chat_model(model: str):
                       extra_body={"reasoning": reasoning} if reasoning else None)
 
 
+# 내부 모델 이름(OpenRouter 표기, langfuse_prompts.HAIKU · SONNET) → Anthropic API 모델 ID
+ANTHROPIC_MODEL_IDS = {"anthropic/claude-haiku-5.5": "claude-haiku-5-5", "anthropic/claude-sonnet-5.5": "claude-sonnet-5-5"}
+
+
+# Anthropic 직접 호출의 토큰당 단가(USD): (입력, 출력, 캐시 읽기, 5분 캐시 쓰기). 출처는 12-03에 확인한 Anthropic 모델 문서
+# (Haiku 5.5: 캐시 읽기 입력의 0.1배 · 5분 쓰기 1.25배, Sonnet 5.5: 캐시 읽기 $0.10/M · 5분 쓰기 $2.50/M)
+# [주의] 캐시 단가를 입력 단가의 배수 하나로 잡지 않는다. Sonnet 5.5의 캐시 읽기는 입력의 1/20이다
+ANTHROPIC_RATES = {"claude-haiku-5-5": (0.10e-6, 0.50e-6, 0.01e-6, 0.125e-6),
+                   "claude-sonnet-5-5": (2e-6, 10e-6, 0.10e-6, 2.50e-6)}
+
+
+def anthropic_cost(model: str | None, usage: dict | None) -> float | None:
+    """Anthropic 직접 호출 한 번의 비용을 토큰 × 공식 단가로 계산한다(공급자가 비용을 보고하지 않아서). 계산할 수 없으면 None.
+
+    usage는 LangChain usage_metadata다. input_tokens는 캐시 읽기 · 쓰기를 포함한 합계라서 둘을 빼 기본 입력을 구한다.
+    표에 없는 모델, 1시간 캐시 쓰기, 가격 구간이 바뀌는 10만 토큰 초과 입력은 단가를 짐작하지 않고 None을 돌려준다.
+    """
+    rates = next((r for name, r in ANTHROPIC_RATES.items() if model and model.startswith(name)), None)
+    if rates is None or not usage:
+        return None
+    details = usage.get("input_token_details") or {}
+    if details.get("ephemeral_1h_input_tokens"):
+        return None
+    read = details.get("cache_read") or 0
+    # [왜] LangChain은 5분 · 1시간 칸이 있으면 cache_creation을 0으로 바꾼다. 5분 칸을 먼저 읽는다
+    write = details.get("ephemeral_5m_input_tokens") or details.get("cache_creation") or 0
+    total = usage.get("input_tokens") or 0
+    if total > 100000:
+        return None
+    rate_in, rate_out, rate_read, rate_write = rates
+    return (total - read - write) * rate_in + (usage.get("output_tokens") or 0) * rate_out + read * rate_read + write * rate_write
+
+
+@lru_cache(maxsize=8)
+def _anthropic_chat_model(model: str):
+    """모델마다 Anthropic API 직접 호출용 LangChain 채팅 모델을 한 번씩 만든다(표에 없는 모델이면 ValueError)."""
+    from langchain_anthropic import ChatAnthropic
+    from backend.services import langfuse_prompts
+
+    if model not in ANTHROPIC_MODEL_IDS:
+        raise ValueError(f"Anthropic 경로에서 쓸 수 없는 모델: {model}")
+    # [왜] 노드 표 · 단가표 · Langfuse 기록은 내부 이름을 그대로 쓰고, API에 보낼 때만 Anthropic ID로 바꾼다
+    # [왜] 재시도는 chat()의 상한 하나로만 센다(max_retries=0). temperature는 보내지 않는다(5.5 모델은 기본값이 아니면 400)
+    # [왜] 생각은 OpenRouter 경로와 같게 한다. Haiku는 끄고, Sonnet 5.5는 끌 수 없어(400) 짧게(effort low) 한다.
+    #      Sonnet의 thinking을 명시하지 않으면 LangChain이 생각 요약(display summarized)을 켜므로 adaptive만 적는다
+    haiku = model == langfuse_prompts.HAIKU
+    return ChatAnthropic(model=ANTHROPIC_MODEL_IDS[model], api_key=os.environ["ANTHROPIC_API_KEY"],
+                         max_tokens=langfuse_prompts.CONFIG["max_tokens"], max_retries=0,
+                         thinking={"type": "disabled"} if haiku else {"type": "adaptive"},
+                         reasoning_effort=None if haiku else "low")
+
+
 def _evaluation_client(timeout: float):
     """평가 전용 OpenRouter client를 재시도 없이 만든다."""
     from openai import OpenAI
@@ -411,12 +468,13 @@ def evaluation_decision(request_body: dict, *, timeout: float = 45.0, opener=Non
 _figure_image = ContextVar('figure_image', default=None)
 
 
-def _openrouter_call(system: str, user: str, schema: type[BaseModel]) -> BaseModel:
-    """OpenRouter에 구조화 출력을 요청하고 schema 객체로 돌려준다."""
+def _api_call(system: str, user: str, schema: type[BaseModel]) -> BaseModel:
+    """API 공급자(LLM_PROVIDER가 openrouter면 OpenRouter, anthropic이면 Anthropic 직접)에 구조화 출력을 요청하고 schema 객체로 돌려준다."""
     # [왜] with_structured_output(schema)는 Pydantic 모델을 JSON Schema로 바꿔 response_format(json_schema)으로 보내고,
     # 받은 JSON을 그 모델로 검증해 객체로 돌려준다. 형식이 틀리면 ValidationError나 OutputParserException을 낸다(chat()이 잡는다).
     name = _node_model.get() or LLM_MODEL
-    model = _chat_model(name)
+    anthropic_direct = LLM_PROVIDER == "anthropic"
+    model = _anthropic_chat_model(name) if anthropic_direct else _chat_model(name)
     budget = _evaluation_budget.get()
     from backend.services import langfuse_prompts
     options = langfuse_prompts.model_options()
@@ -427,14 +485,16 @@ def _openrouter_call(system: str, user: str, schema: type[BaseModel]) -> BaseMod
         timeout = budget.reserve(system + user + json.dumps(schema.model_json_schema()) + image_reservation,
                                  output_tokens=budget.max_tokens, model=name)
         options.update(max_tokens=budget.max_tokens, timeout=timeout)
-    structured = model.with_structured_output(schema)
+    # [왜] Anthropic은 json_schema 방식(output_config.format)으로 받는다. LangChain 기본값(도구 강제 호출)은 Sonnet 5.5가 400을 낸다
+    structured = model.with_structured_output(schema, method="json_schema") if anthropic_direct else model.with_structured_output(schema)
     system_content = system
     if name in (langfuse_prompts.HAIKU, langfuse_prompts.SONNET):
-        # [왜] 노드마다 고정 지시문(system)이 길어 매번 새로 읽히면 입력 비용이 든다. OpenRouter의 Anthropic 프롬프트 캐싱(cache_control)으로
+        # [왜] 노드마다 고정 지시문(system)이 길어 매번 새로 읽히면 입력 비용이 든다. Anthropic 프롬프트 캐싱(cache_control, OpenRouter도 그대로 전달)으로
         #      고정 지시문만 캐시에 둔다. 두 번째 호출부터 지시문 입력 비용이 약 1/10(계획 Sonnet 0.0086 → 0.0006달러), 시간은 그대로(11-09 실측 · 조장 결정)
         # [주의] 질문 · 카드가 든 user는 매번 달라 걸지 않는다. 지시문 글자는 그대로라 Langfuse 프롬프트 대조(prompt_scope)와 무관하다. Luna 등 다른 모델은 그대로
         system_content = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
     user_content = user
+    # [왜] 그림은 OpenAI 모양(image_url data URL)으로 만든다. ChatAnthropic이 Anthropic 그림 블록(base64)으로 바꿔 보낸다
     if image := _figure_image.get():
         user_content = [{'type':'text', 'text':user},
                         {'type':'image_url', 'image_url':{'url':'data:image/png;base64,' + base64.b64encode(image).decode('ascii')}}]
@@ -455,12 +515,12 @@ def node_chat(node: str, system: str, user: str, schema: type[BaseModel], *, ski
         RuntimeError: 노드 호출이 중첩될 때.
     """
     from backend.services import langfuse_prompts
-    if image is not None and (LLM_PROVIDER != 'openrouter' or not isinstance(image, bytes)
+    if image is not None and (LLM_PROVIDER not in API_PROVIDERS or not isinstance(image, bytes)
                               or not image.startswith(b'\x89PNG\r\n\x1a\n') or len(image) > 512 * 1024):
-        raise ValueError('Figure input must be a bounded PNG on the OpenRouter path')
+        raise ValueError('Figure input must be a bounded PNG on an API provider path')
     if langfuse_prompts.is_active():
         # [주의] 추적 중에 실제 호출 설정이 등록된 프롬프트 설정과 다르면 기록이 거짓이 되므로 호출 전에 멈춘다
-        if LLM_PROVIDER != "openrouter" or node_model(node) != langfuse_prompts.node_config(node)["model"]:
+        if LLM_PROVIDER not in API_PROVIDERS or node_model(node) != langfuse_prompts.node_config(node)["model"]:
             raise ValueError("Langfuse 설정과 실제 공급자/모델 불일치")
         budget = _evaluation_budget.get()
         if budget and budget.max_tokens != langfuse_prompts.CONFIG["max_tokens"]:
@@ -485,8 +545,8 @@ def schematic_dialogue_chat(system: str, user: str, schema: type[BaseModel]) -> 
     """예산이 있는 회로도 후보 소개를 Haiku 5.5로 생성한다."""
     if _evaluation_budget.get() is None:
         raise RuntimeError('Schematic dialogue requires a request budget')
-    if LLM_PROVIDER != 'openrouter':
-        raise LLMFormatError('Schematic dialogue requires the OpenRouter provider')
+    if LLM_PROVIDER not in API_PROVIDERS:
+        raise LLMFormatError('Schematic dialogue requires an API provider (OpenRouter or Anthropic)')
     token = _node_model.set('anthropic/claude-haiku-5.5')
     image_token = _figure_image.set(None)
     try:
@@ -502,7 +562,7 @@ def _cli_call(system: str, user: str, schema: type[BaseModel]) -> BaseModel:
     # 시스템 프롬프트에 JSON Schema를 붙이고, 답에서 JSON만 꺼내 schema로 검증한다
     budget = _evaluation_budget.get()
     if budget is not None and budget.on_reserve is not None:
-        raise EvaluationLimitError('운영 예산은 OpenRouter 경로에서만 지원합니다.')
+        raise EvaluationLimitError('운영 예산은 API 공급자 경로(OpenRouter · Anthropic)에서만 지원합니다.')
     schema_text = json.dumps(schema.model_json_schema(), ensure_ascii=False)
     system_full = f"{system}\n\n출력은 아래 JSON Schema를 따르는 JSON 하나만 낸다. 다른 글은 쓰지 않는다.\n{schema_text}"
     # [주의] --tools ""로 도구를 끄고, 임시 폴더에서 실행해 저장소의 CLAUDE.md가 읽히지 않게 한다
@@ -526,12 +586,15 @@ def chat(system: str, user: str, schema: type[BaseModel]) -> BaseModel:
 
     형식이 틀리면 MAX_FORMAT_RETRIES번까지 다시 부르고, 그래도 틀리면 마지막 검증 오류를 담아 ValueError를 낸다.
     연결 오류(시간 초과 포함)와 429 · 5xx도 같은 상한 안에서 잠깐 쉬고 다시 부르고, 끝내 안 되면 그 오류를 그대로 낸다.
-    공급자는 LLM_PROVIDER(openrouter | claude_cli), 모델은 LLM_MODEL / LLM_CLI_MODEL이다(ADR 0010).
+    공급자는 LLM_PROVIDER(openrouter | anthropic | claude_cli), 모델은 LLM_MODEL / LLM_CLI_MODEL이다(ADR 0010).
     """
+    import anthropic
+    import openai
     from langchain_core.exceptions import OutputParserException
-    from openai import APIConnectionError, APIStatusError
 
-    call = _cli_call if LLM_PROVIDER == "claude_cli" else _openrouter_call
+    status_errors = (openai.APIStatusError, anthropic.APIStatusError)  # 공급자가 오류 상태(4xx · 5xx)로 답함
+    provider_errors = (openai.APIConnectionError, anthropic.APIConnectionError, *status_errors)  # 연결 끊김 · 시간 초과 포함
+    call = _cli_call if LLM_PROVIDER == "claude_cli" else _api_call
     last_error = None
     # [주의] 최초 1번 + 재시도 MAX_FORMAT_RETRIES번이 호출 횟수의 절대 상한이다(키 한도 보호). 형식 오류 · 연결 오류 · 429/5xx가 같은 상한을 나눠 쓴다
     for attempt in range(1 + MAX_FORMAT_RETRIES):
@@ -539,16 +602,16 @@ def chat(system: str, user: str, schema: type[BaseModel]) -> BaseModel:
             return call(system, user, schema)
         except (ValidationError, OutputParserException) as error:
             last_error = error
-        except (APIConnectionError, APIStatusError) as error:
+        except provider_errors as error:
             # [왜] 연결이 끊기거나 시간이 넘으면(APITimeoutError 포함) 한 번에 문항 전체가 실패했다(v3-15, 11-09 OpenRouter). 잠깐 쉬고 다시 부른다
             #      429(한도) · 5xx(공급자 오류)도 일시적이라 같은 상한 안에서 1 · 2초 쉬고 다시 부른다(점검 C #2). 그 밖의 4xx(키 · 크레딧 · 요청 오류)는 다시 불러도 같다
-            if isinstance(error, APIStatusError) and error.status_code != 429 and error.status_code < 500:
+            if isinstance(error, status_errors) and error.status_code != 429 and error.status_code < 500:
                 raise
             last_error = error
             if attempt < MAX_FORMAT_RETRIES:
                 budget = _evaluation_budget.get()
-                delay = (1 if isinstance(error, APIStatusError) else 2) * (attempt + 1)
+                delay = (1 if isinstance(error, status_errors) else 2) * (attempt + 1)
                 time.sleep(min(delay, budget.remaining()) if budget else delay)
-    if isinstance(last_error, (APIConnectionError, APIStatusError)):
+    if isinstance(last_error, provider_errors):
         raise last_error  # 연결 · 공급자 오류는 형식 오류로 바꾸지 않고 그대로 올린다
     raise LLMFormatError(f"LLM 출력이 {schema.__name__} 형식을 {1 + MAX_FORMAT_RETRIES}번 모두 어겼다") from last_error

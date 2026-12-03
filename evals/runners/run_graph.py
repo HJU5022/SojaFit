@@ -125,7 +125,7 @@ def evaluation_metadata(dataset_path: str) -> dict:
     from backend.graph import nodes
     from backend.services import llm
     return {"provider": llm.LLM_PROVIDER,
-            "model": llm.LLM_MODEL if llm.LLM_PROVIDER == "openrouter" else f"claude-cli:{llm.LLM_CLI_MODEL}",
+            "model": f"claude-cli:{llm.LLM_CLI_MODEL}" if llm.LLM_PROVIDER == "claude_cli" else llm.LLM_MODEL,
             "demo_mode": llm.DEMO_MODE, "node_models": node_models(),
             "retrieval": "bm25" if llm.DEMO_MODE else "hybrid", "dataset": dataset_path,
             "git": _git("rev-parse", "--short", "HEAD") + ("+dirty" if _git("status", "--porcelain", "--untracked-files=no") else ""),
