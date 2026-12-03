@@ -65,7 +65,6 @@ def test_layer1_has_documented_42_cells_and_layer0_all_checks_present():
     assert set(l0) >= {'1_cards', '2_vectors', '3_exact_top50', '4_service_top5'}
 
 
-@pytest.mark.parametrize('path', ['evals/runners/check_retrieval_db.py', 'evals/runners/report_retrieval_layers.py',
-                                  'scripts/hf_jobs/hf_job.py', 'scripts/hf_jobs/hf_data.py'])
+@pytest.mark.parametrize('path', ['evals/runners/check_retrieval_db.py', 'evals/runners/report_retrieval_layers.py'])
 def test_other_measurement_scripts_parse(path):
     ast.parse((ROOT / path).read_text(encoding='utf-8'))  # [왜] torch·huggingface·DB 없이는 불러올 수 없어 문법만 본다

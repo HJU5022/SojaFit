@@ -642,7 +642,6 @@ SojaFit (proj3-b)
 │   │   ├── test_judgement_bundle.py <- 로컬DB 경계·합산 예산·가짜모델 판정 경로·판정 출력 경계 검사
 │   │   ├── test_claim_consistency.py <- 실제 모델 기준선 실행기의 무료 계획·덮어쓰기·중단·가짜응답 최종 차단 검사
 │   │   ├── test_injection_preflight.py <- 외부 요청 차단·격리 적재·공유 예산·캐시·사양 오염·사람 검토 채점 검사
-│   │   ├── test_import_human_review.py <- 사람 채점 시트 변환의 파싱 · 채움 · 일치율 · 원본 보존(합성 시트)
 │   │   ├── test_chunk_source_check.py <- 청크-원본 대조 변이 시험(합성 표: 다른 행·열 값과 부품 행 변이는 쪽 검사 0 · 새 검사 전부 탐지, 각주 지움 16건 missing, 깨끗한 청크 오탐 0)
 │   │   ├── test_check_injection_result.py <- 저장한 실측03의 기준 통과와 변이(작업 수 · 상태 · 판정 · 노출) 실패
 │   │   ├── test_injection_baseline_plan.py <- 110개 짝·T5 fallback·T7 파서·모델 입력 정답 분리·예산식·무호출 검사
@@ -673,17 +672,15 @@ SojaFit (proj3-b)
 │   ├── SCRIPTS.md          <- 폴더 설명과 실행 방법
 │   ├── auth/               <- 로그인 측정
 │   │   ├── AUTH.md         <- 폴더 설명
-│   │   ├── auth_boundary_after_merge.py  <- 로그인 잠금·세션 만료 경계 시각 실측
-│   │   └── measure_scrypt_concurrent.py  <- 동시 scrypt 상한과 프로세스 메모리 실측(Windows 전용)
+│   │   └── auth_boundary_after_merge.py  <- 로그인 잠금·세션 만료 경계 시각 실측
 │   ├── langfuse/           <- Langfuse 점검
 │   │   ├── LANGFUSE.md     <- 폴더 설명
 │   │   └── langfuse_skill_check.py  <- Langfuse 프롬프트·Skill 연결을 합성 요청으로 점검
 │   ├── demo/               <- 키 없는 데모가 재생할 LLM 응답 기록과 키 없는 재생 대조
 │   │   ├── DEMO.md         <- 폴더 설명
 │   │   └── record_demo.py  <- 서비스와 같은 멀티 그래프로 데모 질문 10개를 돌려 LLM 응답을 기록(record), 키 없이 재생해 대조(replay)
-│   ├── eval/               <- 사람 채점 시트를 평가 JSONL로 되돌리는 변환, 평가 결과 파일 · 서비스 DB 시각에서 단계별 시간 · 비용 · 승인 대기를 모으는 집계(D8), 청크와 원본 PDF 대조(D10), 격리한 Codex v3 기준선 실행 · 집계 스크립트
+│   ├── eval/               <- 평가 결과 파일 · 서비스 DB 시각에서 단계별 시간 · 비용 · 승인 대기를 모으는 집계(D8), 청크와 원본 PDF 대조(D10), 격리한 Codex v3 기준선 실행 · 집계 스크립트
 │   │   ├── EVAL.md         <- 폴더 설명
-│   │   ├── import_human_review.py  <- 채점 시트의 O/X 표를 실측 JSONL 새 사본의 human_review로 옮기고 assistant 잠정과의 일치율 출력
 │   │   ├── stage_report.py  <- run_gate 결과의 단계별 p50 · p95 · 호출당 · 문항당 비용 집계(진짜 중앙값 · 가장 가까운 순위 p95)
 │   │   ├── approval_wait_report.py  <- 사람 대기(재개 · 승인)를 서버 처리 시간과 떼어 DB 시각에서 읽는 읽기 전용 보고
 │   │   ├── chunk_source_check.py  <- 표·수치 청크 표본을 원본 PDF 같은 쪽과 대조(D10 증거). `--rows`는 같은 행·열 칸 값까지, `--notes`는 부품 행 표와 표 각주까지 대조
@@ -692,15 +689,10 @@ SojaFit (proj3-b)
 │   ├── smoke/              <- 로컬 compose · 배포 주소의 정상 사용자 흐름을 HTTP로 한 번 돌려 보는 점검
 │   │   ├── SMOKE.md        <- 폴더 설명
 │   │   ├── http_smoke.py   <- 로그인 → 데모 회로 프로젝트 → 판정 질문 · 조건 재개 → 승인 · 견적 → 다른 계정 404를 요청마다 상태 · error.code · request_id · ms로 기록
-│   │   ├── injection_http.py <- 배포 HTTP로 인젝션 T4 · T6 · T7을 정상/공격 짝으로 한 번씩 보내 자동 기준으로 판정(답 글 미저장)
-│   │   └── verify_external_schematics.py <- 외부 완성 회로도 manifest·PNG smoke
+│   │   └── injection_http.py <- 배포 HTTP로 인젝션 T4 · T6 · T7을 정상/공격 짝으로 한 번씩 보내 자동 기준으로 판정(답 글 미저장)
 │   ├── bit_search/         <- 비트 후보 + 정확 재정렬 검색 속도·recall 실측
 │   │   ├── BIT_SEARCH.md   <- 폴더 설명
 │   │   └── bit_search_exp.py  <- 실험 표 exp_bq를 만들어 시간·recall@50을 재고 지움(측정 당시 DB용)
-│   ├── hf_jobs/            <- Hugging Face Jobs로 GPU 임베딩을 돌리는 스크립트
-│   │   ├── HF_JOBS.md      <- 폴더 설명
-│   │   ├── hf_job.py       <- HF Jobs에서 GPU 모델로 카드·질의를 임베딩해 비공개 데이터셋에 올림
-│   │   └── hf_data.py      <- 카드·질의를 비공개 저장소로 올리고 결과 벡터를 받아 검증·삭제
 │   ├── db/                 <- 운영 DB 손 작업
 │   │   ├── DB.md           <- 폴더 설명
 │   │   ├── gen_schema_docs.py  <- 서비스 표 정의서 · ERD(db/schema)를 DB의 pg_catalog에서 자동 생성(--check는 어긋남만 확인)
@@ -951,7 +943,6 @@ SojaFit (proj3-b)
 | `scripts/db/` | [DB.md](scripts/db/DB.md) | 서비스·운영 |
 | `scripts/db/verify_chain/` | [VERIFY_CHAIN.md](scripts/db/verify_chain/VERIFY_CHAIN.md) | 서비스·운영 |
 | `scripts/bit_search/` | [BIT_SEARCH.md](scripts/bit_search/BIT_SEARCH.md) | 서비스·운영 |
-| `scripts/hf_jobs/` | [HF_JOBS.md](scripts/hf_jobs/HF_JOBS.md) | 검색·데이터 |
 | `scripts/langfuse/` | [LANGFUSE.md](scripts/langfuse/LANGFUSE.md) | 에이전트 |
 | `scripts/demo/` | [DEMO.md](scripts/demo/DEMO.md) | 서비스·운영 |
 | `scripts/smoke/` | [SMOKE.md](scripts/smoke/SMOKE.md) | 서비스·운영 |

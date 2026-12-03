@@ -125,6 +125,6 @@ uv run python scripts/auth/measure_scrypt_concurrent.py
 ```
 
 - 사전 조건: 격리된 테스트 전용 PostgreSQL과 `TEST_AUTH_DATABASE_URL`(값에 `127.0.0.1:55434/ci_auth` 포함). 포함되지 않으면 스크립트가 실행되지 않는다.
-- 메모리 스크립트는 Windows `GetProcessMemoryInfo`를 쓰므로 Windows에서만 실행된다.
+- 메모리 스크립트는 Windows `GetProcessMemoryInfo`를 쓰므로 Windows에서만 실행된다. 이 스크립트는 2026-12-03에 지웠고 로컬 태그 `freeze-2026-11-22`에 있다.
 - 경계 스크립트는 트랜잭션을 롤백하고, 메모리 스크립트는 자신이 만든 임시 계정만 정리한다.
 - 결과는 `scripts/results/auth/`에 측정 날짜(KST)를 붙인 JSON으로 쓰이며, 같은 날 다시 실행하면 덮어쓴다.

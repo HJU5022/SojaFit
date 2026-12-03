@@ -2,7 +2,7 @@
 
 - 역할: 잠금 해제(15분), 유휴 만료(2시간), 절대 만료(8시간)가 경계 1마이크로초 전후에서 설계대로 갈리는가를 본다.
   CURRENT_TIMESTAMP를 한 트랜잭션 안에서 고정해 시계 오차 없이 비교한다.
-- 하지 않는 일: 평가셋 평가(evals/)가 아니다. 부하·동시성·메모리는 재지 않는다(measure_scrypt_concurrent.py). 외부 API·키는 쓰지 않는다.
+- 하지 않는 일: 평가셋 평가(evals/)가 아니다. 부하·동시성·메모리는 재지 않는다. 외부 API·키는 쓰지 않는다.
 - 출처: SPEC 8.6(로그인 AC), docs/specs/login-auth.md "로그인 실패 제한", 해석은 docs/research/auth-login-verification.md.
 - 입력: 환경변수 TEST_AUTH_DATABASE_URL. 값에 127.0.0.1:55434/ci_auth가 없으면 실행을 거부한다(격리된 테스트 DB 전용).
   CI의 5432 포트 DB는 이 검사를 통과하지 않으므로 이 스크립트는 로컬에서만 돌린다.
