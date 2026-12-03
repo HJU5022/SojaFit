@@ -15,6 +15,6 @@
 - `specs/` — 기능 작업서와 승인된 실행 계획 · 설계 원문. [SPECS.md](specs/SPECS.md)
 - `experiments/` — 사전 등록한 실험의 계약과 결과. [EXPERIMENTS.md](experiments/EXPERIMENTS.md)
 - `research/` — 조사·실측 기록과 합의 전 제안(주제 하위 폴더 `market/` · `mcp/` · `schematic/` · `db-redesign/` · `evidence/`). [RESEARCH.md](research/RESEARCH.md)
-- `deliverables/` — 최종 제출 문서 양식. [DELIVERABLES.md](deliverables/DELIVERABLES.md)
+- `deliverables/` — 최종 발표 때 낸 제출물 중 남겨 둔 것. [DELIVERABLES.md](deliverables/DELIVERABLES.md)
 - `worklog/` — 조원별 작업 기록. [WORKLOG.md](worklog/WORKLOG.md)
 - `archive/` — 지금 기준이 아닌 옛 문서 보관(정본 아님). [ARCHIVE.md](archive/ARCHIVE.md)

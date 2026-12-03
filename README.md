@@ -17,7 +17,7 @@
 | 배포 점검 | 로그인 뒤 25단계 점검 24/24(재시작 단계 제외), 재시작 뒤 재개 통과 — [GATES G1](docs/GATES.md) |
 | 배포 DB | Supabase `SojaFit_2`(서울) |
 | 동결 | 채점 기준 `9c87ba36`(11-16 24:00), 최종 태그 `final-2026-11-17`(`a468c0ba`) |
-| 시연 영상 | [`sojafit-demo-2026-11-17.mp4`](docs/deliverables/video/sojafit-demo-2026-11-17.mp4)(2분 49초, 정상 · 경계 · 방어, 운영 리비전에서 실제 모델로 녹화) · 대본 [`demo_script.md`](docs/deliverables/demo_script.md) |
+| 시연 영상 | [`sojafit-demo-2026-11-17.mp4`](docs/deliverables/video/sojafit-demo-2026-11-17.mp4)(2분 49초, 정상 · 경계 · 방어, 운영 리비전에서 실제 모델로 녹화) |
 
 ```bash
 curl -s -w " %{http_code}\n" https://sojafit-api-559369539072.asia-northeast3.run.app/health   # {"status":"ok"} 200
@@ -387,7 +387,7 @@ SojaFit/
 | 어떤 파일이 어디에 있나 | [`SOJAFIT.md`](SOJAFIT.md) |
 | 점수와 실패 분석, 재현 명령 | [`EVAL_REPORT.md`](EVAL_REPORT.md) |
 | 필수 게이트 G1 ~ G7의 증거 | [`docs/GATES.md`](docs/GATES.md) |
-| 제출물(시연 스크립트 · 실패 분석 · AI 도구 기록 · 포트폴리오) | [`docs/deliverables/DELIVERABLES.md`](docs/deliverables/DELIVERABLES.md) |
+| 제출물(실패 분석 · AI 도구 기록 · 포트폴리오 · Langfuse 캡처) | [`docs/deliverables/DELIVERABLES.md`](docs/deliverables/DELIVERABLES.md) |
 | 평가셋을 어떻게 만들고 동결했나 | [`evals/guides/dataset-guide.md`](evals/guides/dataset-guide.md) |
 | 왜 그렇게 정했나 | [`docs/adr/ADR.md`](docs/adr/ADR.md) |
 | 에이전트 · 협업 규칙 | [`AGENTS.md`](AGENTS.md) |

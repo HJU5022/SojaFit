@@ -300,7 +300,7 @@ S0 → S9 전체로는 좋아짐 19 / 나빠짐 2(draft30-e04 · m05, 5절 12행
 
 ![Langfuse 트레이스 점수 탭: gate v3-11에 붙은 RAGAS 점수](docs/deliverables/langfuse/05-trace-ragas-scores-tab.jpg)
 
-대시보드 스크린샷은 [`docs/deliverables/langfuse/`](docs/deliverables/langfuse/)에 있다(설명 [DELIVERABLES.md](docs/deliverables/DELIVERABLES.md)). 01 ~ 03은 2026-11-13 캡처(배포본 트레이스 목록 · 모델 호출 상세 · 비용 대시보드)다. 04 ~ 07은 2026-11-17 배포 리비전 코드(`2030f846`) 로컬 v3 실행의 트레이스다: RAGAS 점수가 붙은 `gate v3-11`(ragas_context_precision 0.68 · ragas_faithfulness 0.89)의 머리와 점수 탭(점수 17개), `gate v3-41`의 Timeline(Supervisor → Spec 에이전트 → RAG 에이전트 → 답 모으기 → 거절), 홈 대시보드(최근 1일 트레이스 2.14K · 모델 비용 $1.46 · 점수 23.27K).
+대시보드 스크린샷은 [`docs/deliverables/langfuse/`](docs/deliverables/langfuse/)에 있다(설명 [DELIVERABLES.md](docs/deliverables/DELIVERABLES.md)). 01 ~ 03은 2026-11-13 캡처(배포본 트레이스 목록 · 모델 호출 상세 · 비용 대시보드)다. 05 · 06은 2026-11-17 배포 리비전 코드(`2030f846`) 로컬 v3 실행의 트레이스다: RAGAS 점수가 붙은 `gate v3-11`(ragas_context_precision 0.68 · ragas_faithfulness 0.89)의 점수 탭(점수 17개), `gate v3-41`의 Timeline(Supervisor → Spec 에이전트 → RAG 에이전트 → 답 모으기 → 거절). 같은 날 찍은 04(05와 같은 트레이스의 머리) · 07(홈 대시보드)은 2026-12-03에 지웠다(로컬 태그 `freeze-2026-11-22`).
 
 ## 8. 비용과 응답 시간 (2026-11-11 코드로 단계별 실측)
 

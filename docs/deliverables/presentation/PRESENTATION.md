@@ -4,7 +4,7 @@
 - 기준일: 2026-11-17
 - 기준 커밋: `main` 태그 `final-2026-11-17`(`a468c0ba`). 발표 자료는 그 뒤 PR #166에서 바꿨다
 - 정본 여부: 비정본(발표용 요약). 수치의 정본은 [README.md](../../../README.md), [EVAL_REPORT.md](../../../EVAL_REPORT.md), [docs/GATES.md](../../GATES.md), [data/DATA.md](../../../data/DATA.md)
-- 관련 문서: [DELIVERABLES.md](../DELIVERABLES.md), [demo_script.md](../demo_script.md), [SPEC.md](../../../SPEC.md)
+- 관련 문서: [DELIVERABLES.md](../DELIVERABLES.md), [SPEC.md](../../../SPEC.md)
 
 ## 역할
 - 이 폴더: 2026-11-18 최종 발표 자료를 둔다(필수 목차: 프로젝트 개요 → 팀 구성 및 역할 → 수행 절차 및 방법 → 수행 경과 → 자체 평가, 조원 모두 파트 발표).
@@ -95,6 +95,6 @@
 | 운영 중단(20) | 11-14 22:43 ~ 11-15 21:26 시작 실패, 그 뒤 5분 주기 경보(11-16 09:43 시험으로 경보 열림 확인), 가동 확인 8,292번 모두 통과(11-16 09:41 ~ 11-17 04:55) | GATES G1, `evals/results/d10/alerting_2026-11-16.md`, `evals/results/d12/monitoring/` |
 | 비용 · 지연(21) | 단계별 p50(11-11 웹 끔), 문항당 LLM $0.00064 + 리랭크 $0.00013, 웹 문항 11.9초 · 그 밖 5.1초 | EVAL_REPORT 8장 · 8.2절, `evals/results/graph/2026-11-11-d8-stages/` |
 | 약점(22) | 품번 없는 8문항 Page Recall@5 0.125 → 0.625(찾은 문항 1 → 5), 나머지 세 종류 0.929 ~ 1.000. 표 약 216개(THERMAL 122, 표본 46개 중 14개 누락). p95 15.5 · 7.5초(웹에서 처음 받는 4문항 15 ~ 22초, 다음부터 3 ~ 5초) | EVAL_REPORT 1-4절 ② · 5절 유형 6 · 11장 · 11-2절, `evals/results/retrieval/r1_steps_2026-11-04.json`, README 맨 위 "핵심 지표" |
-| 데모 영상(24) | 2분 49초, 정상 · 경계 · 방어, 운영 리비전 `sojafit-api-pre-b4a02113-1117`에서 녹화. 발표 자료 안에 넣었다 | `docs/deliverables/video/sojafit-demo-2026-11-17.mp4`, `docs/deliverables/demo_script.md` |
+| 데모 영상(24) | 2분 49초, 정상 · 경계 · 방어, 운영 리비전 `sojafit-api-pre-b4a02113-1117`에서 녹화. 발표 자료 안에 넣었다 | `docs/deliverables/video/sojafit-demo-2026-11-17.mp4` |
 
 이 발표 자료에는 화면 캡처가 없다. 1 · 11장의 답 한 건은 운영 주소(리비전 `sojafit-api-pre-ef0138b2-rs`)에서 11-17 19:56 운영 25단계 실행 때 나온 v3-01 판정의 후보 상세 화면 값을 표와 글로 옮긴 것이다. 6장의 구조 그림은 [agent-flow.svg](../../assets/agent-flow.svg)를 도형으로 다시 그린 것이다.
