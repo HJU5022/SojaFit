@@ -1,5 +1,19 @@
 # jeongun 작업 기록
 
+## 2026-12-03 개인 저장소 CI 2번(표 설명 누락) 고침
+- 원인 [실측]: 11-17 병합 `1f31913e`가 `db/036_thread_continuations.sql`을 더했으나 `scripts/db/gen_schema_docs.py` `TABLES`에 그 표 설명이 없었다. 생성기가 "설명이 없는 표(DB에만 있음): public.thread_continuations"로 멈춰 `tests/db/test_schema_docs.py` 8개가 실패했다(CI 실행 45804025288 로그).
+- 바꾼 것
+  - `TABLES`에 `public.thread_continuations`(목적 1줄, 칸 `thread_id` · `previous_thread_id`)를 `public.threads` 바로 뒤에 넣었다. 칸 뜻은 SPEC 8.8 줄(이전 대화를 최대 10개까지 읽기 전용)에 맞췄다.
+  - 시험: 서비스 표 수 27 → 28과 머리 설명(표 수, 출처 `db/027~036`). 표가 실제로 하나 늘어서 기대값을 맞춘 것이고 검사를 느슨하게 하지 않았다.
+  - `db/schema/erd.md` · `table-definition.md`를 생성기로 다시 만들었다.
+- 다시 만든 방법 [실측]: 로컬에 이미 있던 `postgres:17-alpine`으로 일회용 컨테이너(127.0.0.1:55446, CI와 같은 계정 이름)를 띄우고 CI와 같은 `apply_service_schema(conn, agent=True)`를 적용했다. CI는 `postgres:16`이라, 먼저 임시 폴더에 만든 결과를 커밋된 문서와 비교했다. 기존 표는 글자까지 같고 차이는 새 표 부분뿐이었다. 그 뒤 `db/schema/`에 쓰고 `--check`가 "DB와 다른 문서: 없음".
+- 확인 [실측]
+  - `TEST_AUTH_DATABASE_URL=<위 컨테이너> uv run pytest -q tests/db/test_schema_docs.py tests/repo`: 15 통과.
+  - 전체(위 DB를 `TEST_AUTH_DATABASE_URL` · `TEST_THREAD_DATABASE_URL`로) `uv run pytest -q`: 3143 통과, 13 실패, 32 건너뜀. 실패 13개는 모두 맥 환경 요인인 `tests/projects/test_schematic_render.py`다(0-1 · 0-2 때와 같은 파일 · 같은 수). 합계 3188개는 11-26 CI(8 실패 · 3148 통과 · 32 건너뜀)와 같고, 그때의 `test_schema_docs.py` 8개가 이번에 통과했다.
+  - 측정 뒤 컨테이너를 멈췄고(`--rm`으로 띄워 멈추면 지워짐), 이번에 켠 Docker Desktop도 껐다.
+- 다음 할 일: 커밋 · 푸시 뒤 개인 저장소 CI가 실패 0인지 본다. 그다음 조각 0의 남은 후보는 정운이 정한다.
+- 확인 못 한 것: `postgres:16`에서의 생성 결과(CI에서 본다).
+
 ## 2026-11-26 개인 저장소 CI 실패 원인과 1번(비밀값 검사) 고침
 - 원인 [실측]: 개인 저장소 CI는 11-22 첫 푸시부터 실패했다. 동결 태그 코드에서도 같은 실패가 났다. 팀 저장소 CI는 11-17부터 결제 한도로 돌지 않아 드러나지 않았다.
   1. Secret Scan 13건: `evals/results/skill_pair_2026-11-17_run2/result.json`의 `document_key`를 `generic-api-key`로 봤다. 값 16개 모두 `data/`의 문서 이름과 같아 비밀값이 아니다.
