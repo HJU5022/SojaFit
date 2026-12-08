@@ -496,20 +496,19 @@ class Conversations:
         from backend.multi_agent.facts import make_lookup, with_prefetch
         from backend.rag.card_find import default_find
         from backend.rag.card_specs import default_specs
-        from backend.rag.retrieve import retrieve
         from backend.services import demo, exa, llm
         from backend.services.langfuse_prompts import timed_tool
         # [왜] 키 없는 데모는 실제 그래프를 그대로 돌리고 LLM 응답만 기록에서 꺼낸다(조장 결정 11-10). 카드 도구의 카드 읽기 LLM도
         #      같은 chat을 받아야 프롬프트가 기록(scripts/demo/record_demo.py의 build_app)과 같아진다
         chat = demo.service_chat() if self.mode == 'demo' else llm.node_chat
-        mcp = self.mcp = self.stack.enter_context(McpRetriever())  # 사실 확인(check_corpus)만 MCP로 부른다(같은 프로그램 안 메모리 통로)
+        mcp = self.mcp = self.stack.enter_context(McpRetriever())  # 검색(search_corpus)과 사실 확인(check_corpus)을 MCP로 부른다(같은 프로그램 안 메모리 통로)
         # [왜] 사양 표(part_specifications)를 11-09에 버리고 후보 찾기 · 판정 값은 카드 읽기가 기본이다(ADR 0016, 평가 실행기 run_graph.py와 같은 조립)
         # [주의] 카드 도구는 MCP를 거치지 않고 DATABASE_URL로 DB를 직접 읽는다. 표지 품번 색인은 조립 때가 아니라 첫 판정 때 한 번 읽는다
         specs, find = default_specs(chat=chat), default_find(chat=chat)
         # [주의] timed_tool은 함수만 감싸 prefetch · doc_rows · also_read 속성을 잃는다. Spec 에이전트가 getattr로 찾으므로 update_wrapper로 옮긴다
         # [왜] 데모는 Store를 넘기지 않는다. 기록은 Store 없이 돌았고, 사용자가 저장한 선호 실장 방식이 찾기 후보 순서를 바꾸면 기록과 다른 답이 된다
         web_enabled = self.mode != 'demo' and exa.enabled()
-        return build_graph(chat=chat, retriever=timed_tool('search',retrieve), web_enabled=web_enabled,
+        return build_graph(chat=chat, retriever=timed_tool('search', mcp), web_enabled=web_enabled,
             web_search=timed_tool('grade2_datasheet', exa.search_grade2_evidence) if web_enabled else None,
             web_search_fallback=timed_tool('grade3_reference', exa.search_grade3_reference) if web_enabled else None,
             judge_web_search_fallback=timed_tool('grade3_reference_judge', exa.search_grade3_reference) if web_enabled else None,

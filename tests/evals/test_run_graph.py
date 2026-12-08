@@ -222,8 +222,8 @@ def test_node_models_records_model_of_every_node(monkeypatch):
 
 
 class FakeMcp:
-    """MCP 서버 가짜: 열고 닫힌 때와 사실 확인 호출을 기록한다."""
-    events, checked = [], []
+    """MCP 서버 가짜: 열고 닫힌 때와 검색 · 사실 확인 호출을 기록한다."""
+    events, checked, searched = [], [], []
 
     def __enter__(self):
         self.events.append("open")
@@ -231,6 +231,10 @@ class FakeMcp:
 
     def __exit__(self, *exc):
         self.events.append("close")
+
+    def __call__(self, query, *, parts=None, k=5):
+        self.searched.append((query, parts, k))
+        return []
 
     def check(self, parts, revisions):
         self.checked.append((parts, revisions))
@@ -257,6 +261,7 @@ def fake_mcp(monkeypatch):
     from backend.rag import card_find, card_specs
     monkeypatch.setattr(FakeMcp, "events", [])
     monkeypatch.setattr(FakeMcp, "checked", [])
+    monkeypatch.setattr(FakeMcp, "searched", [])
     monkeypatch.setattr(mcp_retriever, "McpRetriever", FakeMcp)
     monkeypatch.setattr(card_specs, "default_specs", lambda: fake_specs)
     monkeypatch.setattr(card_find, "default_find", lambda: fake_find)
@@ -275,7 +280,7 @@ def test_make_app_multi_opens_mcp_for_whole_run_and_builds_multi_graph(monkeypat
 
 
 def test_make_app_uses_card_tools_for_find_and_specs(monkeypatch):
-    """찾기 · 판정 값은 서비스와 같은 카드 도구다(사양 표는 11-09에 버림, ADR 0016). MCP는 사실 확인에만 쓴다."""
+    """찾기 · 판정 값은 서비스와 같은 카드 도구다(사양 표는 11-09에 버림, ADR 0016). 검색 · 사실 확인은 MCP로 부른다."""
     from contextlib import ExitStack
     from backend.multi_agent import build
     from evals.runners.run_graph import make_app
@@ -286,6 +291,7 @@ def test_make_app_uses_card_tools_for_find_and_specs(monkeypatch):
         make_app(True, stack)  # 반환 (app, warm_eval); 이 테스트는 조립·감싸기만 본다
     # [왜] 서비스처럼 timed_tool로 감싸 단계 시간을 남긴다. 감싼 함수가 원래 도구를 가리키는지(__wrapped__)로 확인한다
     assert seen["specs"].__wrapped__ is fake_specs and seen["find"].__wrapped__ is fake_find
+    assert seen["retriever"]("1N5817 VRRM", parts=["1N5817"]) == [] and FakeMcp.searched == [("1N5817 VRRM", ["1N5817"], 5)]
 
 
 

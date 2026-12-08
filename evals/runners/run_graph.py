@@ -149,7 +149,7 @@ def invoke_with_resume(app, inputs: dict, config: dict, max_resumes: int = 1) ->
 
 
 def make_app(multi: bool, stack: ExitStack):
-    """평가할 멀티 그래프를 조립한다. MCP 서버를 stack에 열어(실행이 끝날 때 닫힘) 사실 확인에 쓰고, 찾기 · 판정 값은 카드 도구로 판정 길을 켠다.
+    """평가할 멀티 그래프를 조립한다. MCP 서버를 stack에 열어(실행이 끝날 때 닫힘) 검색 · 사실 확인에 쓰고, 찾기 · 판정 값은 카드 도구로 판정 길을 켠다.
 
     반환: (app, warm_eval). warm_eval()은 BM25·첫 검색·MCP 품번확인을 한 번 데운다(GATE_WARMUP용, 안 불러도 됨).
     """
@@ -179,7 +179,6 @@ def make_app(multi: bool, stack: ExitStack):
         # [왜] D4 단일 그래프는 2026-11-26에 지웠다. 멀티 결과에 graph_ 이름이 붙지 않게 조용히 바꾸지 않고 멈춘다
         raise SystemExit("D4 단일 그래프는 지웠습니다. --multi로 돌리거나 로컬 태그 freeze-2026-11-22에서 돌리세요.")
     from backend.multi_agent.build import build_graph as build_multi
-    from backend.rag.retrieve import retrieve
     from backend.services import exa, llm
     web = {}
     if os.environ.get("EVAL_WEB") == "1":
@@ -192,7 +191,7 @@ def make_app(multi: bool, stack: ExitStack):
                "judge_web_search_fallback": timed_tool("grade3_reference_judge", exa.search_grade3_reference)}
         from backend.multi_agent.facts import with_prefetch
         tools["lookup"] = with_prefetch(lookup, exa.prefetch)  # [왜] 서비스와 같은 조립. 미리 출발은 WEB_PREFETCH=1일 때만 실제로 움직인다
-    return build_multi(chat=llm.node_chat, retriever=timed_tool("search", retrieve), judge_enabled=True, **tools, **web), warm_eval
+    return build_multi(chat=llm.node_chat, retriever=timed_tool("search", mcp), judge_enabled=True, **tools, **web), warm_eval
 
 
 def _git(*args):

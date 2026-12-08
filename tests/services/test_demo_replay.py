@@ -324,6 +324,7 @@ def service_graph(monkeypatch, chat):
     class Mcp:
         def __enter__(self): return self
         def __exit__(self, *a): return False
+        def __call__(self, query, *, parts=None, k=5): return []  # 검색(search_corpus)은 빈 결과
         def check(self, parts, revisions): return {'parts': {p: True for p in parts}, 'revisions': {r: True for r in revisions}}
     def specs(part, codes=None): return ROWS
     specs.prefetch, specs.doc_rows = (lambda parts, codes=None: None), (lambda part, codes=None: [])

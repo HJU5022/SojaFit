@@ -35,5 +35,5 @@
 | `state.py` | `nodes.py` 노드 함수가 쓰는 상태 `AgentState`(덮어쓰기 칸과 쌓이는 칸 `tries`·`path`) |
 | `nodes.py` | 노드 함수(`read_input`, `route`, `price_answer`, `parts_list_answer`(멀티만, 부품 종류 `part_kind`로 거름), `quote_answer`(멀티만, 견적 요청의 고정 안내), `target_choice`(멀티만, 대상 부품 묻기, #62), `search`, `grade`, `rewrite`, `generate`, `refuse`)와 서비스 공용 도우미(`find_parts`, `citations`, `other_part_row`, `circuit_around` 등) |
 | `memory.py` | 옛 승인 사례 Store namespace와 승인 사례 입력 도우미(`memory_context`, `memory_sources`), 멀티 그래프의 `기억 읽기` 노드 `read_profile`(사용자 사실 중 선호 실장 방식만 읽음, Store가 없거나 읽기가 실패하면 빈 값) |
-| `mcp_retriever.py` | 같은 프로그램 안 MCP 서버에 메모리 통로로 붙은 세션을 재사용하는 동기 검색기 `McpRetriever`(`open_stdio_session`을 넘기면 별도 프로그램), 응답 검증, 빈 결과와 장애를 구분하는 `RetrievalUnavailableError` |
+| `mcp_retriever.py` | 같은 프로그램 안 MCP 서버에 메모리 통로로 붙은 세션을 재사용하는 동기 검색기 `McpRetriever`(`open_stdio_session`을 넘기면 별도 프로그램. 검색은 k를 넘기고, 부른 쪽 실행 맥락(예산 · 단계 기록)을 서버에 맡기며 도구 안 예외를 원래 종류로 올린다. 검색은 끝날 때까지, `check`는 30초까지 기다린다), 응답 검증, 빈 결과와 장애를 구분하는 `RetrievalUnavailableError` |
 | `netlist.py` | KiCad `.net` S-expression/XML을 연결 목록으로 바꾸는 `parse_netlist`(평가 · 시험용. 서비스 업로드는 `projects/netlist.py`)와 S-expression 파서 `_sexpr` |

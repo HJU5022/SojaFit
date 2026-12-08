@@ -11,7 +11,7 @@
 | 대상 | 사실 | 근거 |
 |---|---|---|
 | MCP 서버 도구 | `@mcp.tool()` 2개: `search_corpus`, `check_corpus`(데모 도구 4종은 2026-12-03에 지움) | `mcp_server/server.py` |
-| MCP 클라이언트 | LangGraph 쪽 클라이언트 `McpRetriever`(`backend/graph/mcp_retriever.py`)가 같은 프로그램 안 서버에 메모리 통로로 붙어(2026-12-03부터, 별도 프로그램 없음) `search_corpus`, `check_corpus`를 부름 | `mcp_retriever.py` `StdioMcpRetriever` |
+| MCP 클라이언트 | LangGraph 쪽 클라이언트 `McpRetriever`(`backend/graph/mcp_retriever.py`)가 같은 프로그램 안 서버에 메모리 통로로 붙어(2026-12-03부터, 별도 프로그램 없음) `search_corpus`(근거 검색, 2026-12-03부터 서비스도 씀), `check_corpus`를 부름. 같은 프로그램 안 호출은 실행 맥락(예산 · 단계 기록)을 도구에 맡김 | `mcp_retriever.py` `McpRetriever` |
 | 서비스의 사용 | 서비스 분석은 사실 확인(`check_corpus`)만 MCP로 하고, 문서 검색은 `retrieve()`, 찾기·판정 값은 카드 도구(`backend/rag/card_*.py`)를 직접 부름 | `conversations/memory_service.py` `Conversations._graph` |
 | Skill 읽는 곳 | `backend/graph/nodes.py`의 `SKILL`, `backend/services/langfuse_prompts.py`의 `publish_skill`(Langfuse 등록). 경로가 고정이므로 옮기거나 이름을 바꾸지 않는다 | 각 파일 |
 

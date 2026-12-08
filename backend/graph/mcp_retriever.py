@@ -129,19 +129,32 @@ class McpRetriever:
             raise RetrievalUnavailableError("mcp_unavailable")
         return self
 
-    def __call__(self, query: str, *, parts: list[str] | None = None) -> list[dict]:
-        return self._run(self._call(query, parts))
+    def __call__(self, query: str, *, parts: list[str] | None = None, k: int = 5) -> list[dict]:
+        """`search_corpus`로 청크 k개를 찾는다. 같은 프로그램 안 서버에는 부른 쪽의 실행 맥락(예산 · 기록)을 함께 맡긴다."""
+        from backend.mcp_skill.mcp_server.server import hand_over  # [왜] 서버가 검색 모듈을 불러오므로 부를 때만 읽는다
+        with hand_over() as (meta, slot):
+            try:
+                # [왜] 검색은 직접 부르던 때처럼 기다린다. 시간은 도구 안 Voyage 호출이 맡긴 예산(남은 분석 시간)과 재시도 상한으로 끊긴다
+                return self._run(self._call(query, parts, k, meta), capped=False)
+            except RetrievalUnavailableError:
+                # [왜] 도구 안에서 난 예외(예산 초과 · Voyage 장애)는 직접 부르던 때처럼 원래 종류로 올린다. 서비스가 이 종류로 429 · 502를 가른다
+                if slot["error"] is not None:
+                    raise slot["error"] from None
+                raise
 
-    def _run(self, coroutine):
-        """세션 스레드의 이벤트 루프에서 코루틴을 돌리고, 장애는 `RetrievalUnavailableError`로 바꿔 던진다."""
+    def _run(self, coroutine, capped: bool = True):
+        """세션 스레드의 이벤트 루프에서 코루틴을 돌리고, 장애는 `RetrievalUnavailableError`로 바꿔 던진다.
+
+        capped: True면 timeout_seconds(서비스 예산이 있으면 남은 시간과 그중 작은 값)까지만 기다린다. False면 끝날 때까지 기다린다.
+        """
         if (self._thread is None or not self._thread.is_alive()
                 or self._loop is None or self._session is None):
             coroutine.close()  # [왜] 돌리지 못한 코루틴은 닫아야 "never awaited" 경고가 안 난다
             raise RetrievalUnavailableError("mcp_unavailable")
         from backend.services import llm
         budget = llm._evaluation_budget.get()
-        timeout = self.timeout_seconds
-        if budget is not None and budget.on_reserve is not None:
+        timeout = self.timeout_seconds if capped else None
+        if capped and budget is not None and budget.on_reserve is not None:
             try:
                 timeout = min(timeout, budget.remaining())
             except Exception:
@@ -194,7 +207,7 @@ class McpRetriever:
         result = await self._session.call_tool("check_corpus", {"parts": parts, "revisions": revisions})
         return decode_check_result(result)
 
-    async def _call(self, query: str, parts: list[str] | None) -> list[dict]:
+    async def _call(self, query: str, parts: list[str] | None, k: int = 5, meta: dict | None = None) -> list[dict]:
         result = await self._session.call_tool(
-            "search_corpus", {"query": query, "k": 5, "parts": parts})
+            "search_corpus", {"query": query, "k": k, "parts": parts}, meta=meta)
         return decode_search_result(result)

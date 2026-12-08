@@ -347,9 +347,11 @@ def test_graph_uses_card_tools_with_one_chat_and_keeps_their_attributes(monkeypa
     from backend.rag import card_find, card_specs
     from backend.services import demo, llm
 
+    searched = []
     class Mcp:
         def __enter__(self): return self
         def __exit__(self, *a): return False
+        def __call__(self, query, *, parts=None, k=5): return searched.append((query, parts, k)) or ['card']
         def check(self, parts, revisions): return {'parts': {}, 'revisions': {}}
     def specs(part, codes=None): return ['row']
     specs.prefetch, specs.doc_rows = (lambda parts, codes: None), (lambda part, codes=None: [])
@@ -370,6 +372,8 @@ def test_graph_uses_card_tools_with_one_chat_and_keeps_their_attributes(monkeypa
     assert seen['store'] == (None if mode == 'demo' else 'store')
     assert seen['specs']('SS34') == ['row'] and seen['specs'].prefetch is specs.prefetch
     assert seen['find']() == ['part'] and seen['find'].also_read is find.also_read
+    # [왜] 검색도 MCP 도구(search_corpus)로 부른다(2026-12-03, Marvia 방식). 검색기가 같은 MCP 연결로 가는지 본다
+    assert seen['retriever']('1N5817 VRRM', parts=['1N5817'], k=20) == ['card'] and searched == [('1N5817 VRRM', ['1N5817'], 20)]
 
 
 def test_replay_needs_demo_mode_and_demo_mode_alone_keeps_the_real_llm(monkeypatch):

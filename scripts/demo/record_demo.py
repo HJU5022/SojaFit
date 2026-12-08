@@ -136,11 +136,10 @@ def build_app(chat, stack: ExitStack):
     from backend.multi_agent.facts import make_lookup
     from backend.rag.card_find import default_find
     from backend.rag.card_specs import default_specs
-    from backend.rag.retrieve import retrieve
     from backend.services.langfuse_prompts import timed_tool
-    mcp = stack.enter_context(McpRetriever())  # 사실 확인(check_corpus)만 MCP로 부른다(서비스와 같음)
+    mcp = stack.enter_context(McpRetriever())  # 검색(search_corpus)과 사실 확인(check_corpus)을 MCP로 부른다(서비스와 같음)
     specs, find = default_specs(chat=chat), default_find(chat=chat)
-    return build_graph(chat=chat, retriever=timed_tool('search', retrieve), judge_enabled=True,
+    return build_graph(chat=chat, retriever=timed_tool('search', mcp), judge_enabled=True,
                        lookup=make_lookup(mcp.check, specs.doc_rows), specs=update_wrapper(timed_tool('specs', specs), specs),
                        find=update_wrapper(timed_tool('find', find), find), checkpointer=InMemorySaver())
 

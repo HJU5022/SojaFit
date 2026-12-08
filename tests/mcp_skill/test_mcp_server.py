@@ -23,16 +23,28 @@ def test_search_corpus_passes_args_to_retriever(monkeypatch):
         return [{"chunk_id": 1}]
 
     monkeypatch.setattr(server, "retrieve", fake_retrieve)
-    assert server.search_corpus("역전압", k=3, parts=["1n5817"]) == [{"chunk_id": 1}]
+    assert asyncio.run(server.search_corpus("역전압", k=3, parts=["1n5817"])) == [{"chunk_id": 1}]
     assert seen["query"] == "역전압" and seen["k"] == 3 and seen["parts"] == ["1n5817"]
 
 
-@pytest.mark.parametrize("query,k", [("", 5), ("   ", 5), ("x" * 501, 5), ("q", 0), ("q", 11), ("q", True)])
+@pytest.mark.parametrize("query,k", [("", 5), ("   ", 5), ("x" * 501, 5), ("q", 0), ("q", 21), ("q", True)])
 def test_search_corpus_rejects_bad_input(monkeypatch, query, k):
     """빈 질의·긴 질의·범위 밖 k는 검색 전에 거절한다."""
     monkeypatch.setattr(server, "retrieve", lambda *a, **kw: pytest.fail("검색기를 부르면 안 된다"))
     with pytest.raises(ValueError):
-        server.search_corpus(query, k=k)
+        asyncio.run(server.search_corpus(query, k=k))
+
+
+def test_search_corpus_accepts_twenty_cards(monkeypatch):
+    """상세 정격 질문이 쓰는 k=20까지 받는다(2026-12-03에 10에서 올림)."""
+    monkeypatch.setattr(server, "retrieve", lambda query, **kw: [{"chunk_id": kw["k"]}])
+    assert asyncio.run(server.search_corpus("q", k=20)) == [{"chunk_id": 20}]
+
+
+def test_search_corpus_schema_shows_only_search_inputs():
+    """도구 입력 칸은 query · k · parts뿐이다(실행 맥락 칸 ctx는 모델에 보이지 않는다)."""
+    tools = {tool.name: tool for tool in asyncio.run(server.mcp.list_tools())}
+    assert set(tools["search_corpus"].inputSchema["properties"]) == {"query", "k", "parts"}
 
 
 # --- 도구 목록 ---
