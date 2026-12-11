@@ -10,7 +10,7 @@ Google 신원 확인 뒤 사용자가 명시적으로 일반 가입하거나 기
 회로·대화·기억·견적의 사용자별 권한 검증(각 저장소가 `user_id` 조건으로 한다).
 출처: SPEC.md 4절(인증·가입·관리자 계약)·8.6절(로그인 AC), docs/specs/login-auth.md, backend/BACKEND.md.
 읽는 환경변수: DATABASE_URL(필수), AUTH_SECRET(세션 토큰 HMAC 키, 32바이트 이상, DEMO_MODE!=1이면 필수),
-DEMO_MODE(기본 1), AUTH_ORIGIN(허용 Origin, 기본 http://localhost:8000), K_SERVICE(Cloud Run이 넣음, 있으면 X-Forwarded-For로 IP 판단),
+DEMO_MODE(기본 1), DEMO_LOGIN(1이면 실제 모드에서도 데모 버튼 로그인을 연다), AUTH_ORIGIN(허용 Origin, 기본 http://localhost:8000), K_SERVICE(Cloud Run이 넣음, 있으면 X-Forwarded-For로 IP 판단),
 GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET(Google 로그인을 켰을 때).
 테이블 정의는 db/020_service_baseline.sql과 추가 인증 SQL 027·029·030, 관리자 작업 이력 034를 따른다. 옛 서비스 증분 SQL은 db/legacy/ 이력이다.
 """
@@ -40,10 +40,16 @@ EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 N, R, P = 2**17, 8, 1
 SIGNUP_IP_DAILY = 3  # 클라이언트 IP당 UTC 하루 가입 요청 상한(11-09 결정)
 LOGIN_IP_FAILURES = 30  # 클라이언트 IP당 15분 로그인 실패 상한. 닿으면 그 IP를 15분 잠근다(11-09 결정)
-# 데모 모드 버튼 로그인 계정(첫 데모 로그인 때 demo_session이 만든다). 로컬 데모 전용 일반 사용자이고 평가 계정이 아니다
+# 데모 버튼 로그인 계정(첫 데모 로그인 때 demo_session이 만든다). 방문자가 같이 쓰는 일반 사용자이고 평가 계정이 아니다
 DEMO_ACCOUNTS = {"a": "demo-a@example.test", "b": "demo-b@example.test"}
 # [왜] scrypt 형식이 아닌 표식이라 verify_password가 늘 False다(비밀번호 로그인 불가). 버튼 로그인은 이 표식을 가진 계정만 받는다
 DEMO_PASSWORD_HASH = "demo-button-login-only"
+
+
+def demo_login_enabled() -> bool:
+    """데모 버튼 로그인(데모 계정 A · B와 데모 회로)을 여는가: 데모 모드이거나 DEMO_LOGIN=1일 때."""
+    # [왜] 운영 포트폴리오 데모는 실제 검색 · 웹 근거 · 가격을 그대로 두고(DEMO_MODE=0) 버튼만 연다(2026-12-11 결정)
+    return os.getenv("DEMO_MODE", "1") == "1" or os.getenv("DEMO_LOGIN") == "1"
 
 
 def validate_auth_configuration() -> None:
@@ -436,13 +442,13 @@ def signup(email: str, password: str, ip: str) -> tuple[str, int] | None:
 def demo_session(account: str) -> tuple[str, int] | None:
     """데모 버튼 로그인: 데모 계정(A · B)에 새 세션을 발급한다. 계정이 없으면 이 때 만든다(11-11 결정: 007 시드 대신).
 
-    [주의] DEMO_MODE=1이 아니면 계정을 만들지 않고 None이다(호출자 backend/api/auth.py도 먼저 404로 막는다).
+    [주의] 데모 로그인이 꺼져 있으면(demo_login_enabled) 계정을 만들지 않고 None이다(호출자 backend/api/auth.py도 먼저 404로 막는다).
     정해진 이메일이고, 비밀번호 표식(DEMO_PASSWORD_HASH)을 가진 활성 일반 사용자일 때만 세션을 준다.
     같은 이메일로 가입한 계정(비밀번호 해시가 있음) · 관리자 · 비활성 계정에는 세션을 주지 않는다.
     Returns:
         (세션 토큰, user_id). 세션을 줄 수 없으면 None(호출자가 404).
     """
-    if os.getenv("DEMO_MODE", "1") != "1":
+    if not demo_login_enabled():
         return None
     find = "SELECT id FROM users WHERE login_id=%s AND password_hash=%s AND role='user' AND is_active FOR UPDATE"
     args = (DEMO_ACCOUNTS[account], DEMO_PASSWORD_HASH)

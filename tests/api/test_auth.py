@@ -820,6 +820,31 @@ def test_demo_login_routes_do_not_exist_outside_demo_mode(monkeypatch):
         assert client.post("/api/auth/demo-login", headers={"origin": "http://testserver"}, json=body).status_code == 422
 
 
+def test_demo_login_flag_opens_demo_routes_in_real_mode(monkeypatch):
+    """실제 모드(DEMO_MODE=0)에서도 DEMO_LOGIN=1이면 데모 버튼 경로가 열리고, 0 · 빈 값이면 닫힌 그대로다(운영 포트폴리오 데모, 12-11)."""
+    monkeypatch.setenv("DEMO_MODE", "0")
+    monkeypatch.setenv("AUTH_ORIGIN", "http://testserver")
+    monkeypatch.setenv("AUTH_SECRET", "test-only-secret-32-bytes-minimum")
+    monkeypatch.setattr(auth, "demo_session", lambda account: ("synthetic-token", 7))
+    client = TestClient(app)
+    for flag in ("0", ""):
+        monkeypatch.setenv("DEMO_LOGIN", flag)
+        assert not auth.demo_login_enabled() and client.get("/api/auth/demo").status_code == 404
+    monkeypatch.setenv("DEMO_LOGIN", "1")
+    assert auth.demo_login_enabled() and client.get("/api/auth/demo").json() == {"enabled": True}
+    response = client.post("/api/auth/demo-login", headers={"origin": "http://testserver"}, json={"account": "a"})
+    assert response.status_code == 200 and response.json() == {"user_id": 7} and auth.COOKIE in response.cookies
+    assert client.post("/api/auth/demo-login", json={"account": "a"}).status_code == 403  # Origin 검사는 그대로
+
+
+def test_demo_session_skips_database_when_demo_login_is_off(monkeypatch):
+    """데모 로그인이 꺼져 있으면 demo_session은 DB에 닿지 않고 None이다(계정을 만들지 않음)."""
+    monkeypatch.setenv("DEMO_MODE", "0")
+    monkeypatch.delenv("DEMO_LOGIN", raising=False)
+    monkeypatch.setattr(auth, "connection", lambda: pytest.fail("demo login must not touch the database when off"))
+    assert auth.demo_session("a") is None
+
+
 def test_database_demo_buttons_create_and_log_into_separate_users_only(monkeypatch):
     """버튼 로그인은 첫 로그인 때 만든 데모 계정 A · B(서로 다른 일반 사용자)에만 세션을 주고, 비밀번호 로그인은 늘 실패하며, 다른 계정에는 닿지 않는다."""
     import hashlib

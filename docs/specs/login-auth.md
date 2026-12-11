@@ -28,7 +28,7 @@
 | 사전 생성 계정(평가용, 관리자) | 운영자 CLI `python -m backend.auth` (`--role user\|admin`) | 이메일·비밀번호 |
 | 이메일 가입 계정 | 메일 링크로 이메일 확인 후 비밀번호 설정. `role=user`, `email_verified_at` 기록 | 이메일·비밀번호 |
 | Google 계정 | [google-user-login.md](google-user-login.md). `password_hash` NULL, `role=user` | Google |
-| 데모 계정 A·B | `DEMO_MODE=1`에서 데모 버튼을 처음 누를 때 앱이 만든다(`auth.demo_session`). SQL 시드 없음 | 데모 버튼(비밀번호 로그인은 항상 실패) |
+| 데모 계정 A·B | `DEMO_MODE=1` 또는 `DEMO_LOGIN=1`에서 데모 버튼을 처음 누를 때 앱이 만든다(`auth.demo_session`). SQL 시드 없음 | 데모 버튼(비밀번호 로그인은 항상 실패) |
 
 ### 이메일 가입과 재설정
 
@@ -104,7 +104,7 @@
 
 ### 데모 로그인
 
-`GET /api/auth/demo`와 `POST /api/auth/demo-login`은 `DEMO_MODE=1`에서만 있고 아니면 본문을 읽기 전에 404다(코드 기본값은 `DEMO_MODE=1`, `backend/api/auth.py` `demo_mode`). 계정 이메일은 `demo-a@example.test`, `demo-b@example.test`이고 비밀번호 해시 칸에는 scrypt 형식이 아닌 표식(`auth.DEMO_PASSWORD_HASH`)을 넣는다. 표식이 없는 같은 이메일 계정·관리자·비활성 계정에는 세션을 주지 않는다(404). 로그인 화면의 데모 버튼은 서버가 `GET /api/auth/demo`로 데모 모드라고 답할 때만 보인다(`frontend/src/Auth.tsx`, [FRONTEND.md](../../frontend/FRONTEND.md) "화면 원칙"). 옛 화면의 개발 빌드 한정 규칙과 더미 인증(`VITE_DUMMY_AUTH`)은 새 화면에 없다.
+`GET /api/auth/demo`와 `POST /api/auth/demo-login`은 `DEMO_MODE=1` 또는 `DEMO_LOGIN=1`에서만 있고 아니면 본문을 읽기 전에 404다(코드 기본값은 `DEMO_MODE=1`, `backend/auth.py` `demo_login_enabled`). `DEMO_LOGIN=1`은 실제 모드(`DEMO_MODE=0`)의 운영 포트폴리오 데모용이다: 검색 · 웹 근거 · 가격은 실제 그대로이고 데모 버튼과 데모 회로만 열린다(2026-12-11 결정). 방문자가 같은 A · B 계정을 같이 쓰므로 프로젝트 · 대화 · 사용자 사실 기억도 공유되고, 탈퇴하면 그 계정 기록이 지워진 뒤 다음 데모 로그인이 계정을 새로 만든다. 계정 이메일은 `demo-a@example.test`, `demo-b@example.test`이고 비밀번호 해시 칸에는 scrypt 형식이 아닌 표식(`auth.DEMO_PASSWORD_HASH`)을 넣는다. 표식이 없는 같은 이메일 계정·관리자·비활성 계정에는 세션을 주지 않는다(404). 로그인 화면의 데모 버튼은 서버가 `GET /api/auth/demo`로 데모 모드라고 답할 때만 보인다(`frontend/src/Auth.tsx`, [FRONTEND.md](../../frontend/FRONTEND.md) "화면 원칙"). 옛 화면의 개발 빌드 한정 규칙과 더미 인증(`VITE_DUMMY_AUTH`)은 새 화면에 없다.
 
 ### 관리자와 소유권
 
@@ -133,7 +133,7 @@
 | 15 | 계정·IP 로그인 실패 잠금, 집계 구간 만료 | `tests/api/test_auth.py::test_database_login_throttling`, `::test_database_login_ip_limit_blocks_after_thirty_failures_and_window_expires`, `::test_failed_attempt_window_expires` |
 | 16 | 세션 절대·유휴 만료, 로그아웃·비활성 사용자의 세션 거절 | `tests/api/test_auth.py::test_idle_and_absolute_session_expiry_boundaries`, `::test_inactive_user_and_existing_session_are_rejected` |
 | 17 | Cloud Run에서 `X-Forwarded-For`에 임의 값 - 마지막 값만 IP로 사용 | `tests/api/test_auth.py::test_client_ip_trusts_only_the_last_forwarded_entry_on_cloud_run` |
-| 18 | `DEMO_MODE=0` - 데모 두 경로 404. 데모 모드 - A·B 별도 일반 사용자 세션, 비밀번호 로그인 401 | `tests/api/test_auth.py::test_demo_login_routes_do_not_exist_outside_demo_mode`, `::test_database_demo_buttons_create_and_log_into_separate_users_only` |
+| 18 | `DEMO_MODE=0` - 데모 두 경로 404, `DEMO_LOGIN=1`이면 열림. 데모 모드 - A·B 별도 일반 사용자 세션, 비밀번호 로그인 401 | `tests/api/test_auth.py::test_demo_login_routes_do_not_exist_outside_demo_mode`, `::test_demo_login_flag_opens_demo_routes_in_real_mode`, `::test_demo_session_skips_database_when_demo_login_is_off`, `::test_database_demo_buttons_create_and_log_into_separate_users_only` |
 | 19 | 관리자 목록 - 이메일 마스킹, 형식 깨진 이메일은 `***`로 목록 성공 | `tests/api/test_auth.py::test_admin_users_masks_email_local_part`, `::test_admin_users_masks_malformed_email_without_failing` |
 | 20 | 관리자·일반 사용자의 계정 관리 - 관리자만 허용, 비활성화 시 모든 세션 삭제 | `tests/api/test_auth.py::test_admin_account_management_and_session_revocation` |
 | 21 | 데모 외 환경에서 `AUTH_SECRET` 없음 또는 32바이트 미만 - 시작 거부 | `tests/api/test_auth.py::test_production_requires_valid_auth_secret`, `::test_app_startup_requires_key_outside_demo` |

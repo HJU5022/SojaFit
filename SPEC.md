@@ -195,8 +195,8 @@ LLM이 아는 내용은 등급과 상관없이 판정 근거로 쓰지 않습니
     | `POST /api/auth/login` | 없음 | `Login` `{email, password}` | 200 `UserId` `{user_id}` + 세션 쿠키 | 401 · 422 | 평가 계정으로 접속(G1), 계정마다 대화 · 기억을 가르는 세션(G4, 8.6) |
     | `GET /api/auth/me` | 로그인 | - | 200 `Me` `{user_id, role, email}` | 401 | 화면이 로그인 상태와 관리자 메뉴를 고름(8.6) |
     | `POST /api/auth/logout` | 없음(쿠키의 세션을 지움) | - | 200 `Ok` `{ok}` | | 세션을 끝내고 다른 계정으로 바꿈(8.6 로그아웃, G4 두 계정 확인) |
-    | `GET /api/auth/demo` | 데모 모드 | - | 200 `Enabled` `{enabled}` | 404 | 키 없는 데모에서 로그인 화면이 데모 버튼을 보일지 정함(G2, 7절 · 8.6) |
-    | `POST /api/auth/demo-login` | 데모 모드 | `DemoLogin` `{account: a \| b}` | 200 `UserId` + 세션 쿠키 | 404(계정 없음) · 422 | 평가자가 비밀번호 없이 데모 사용자 A · B로 들어가 격리를 봄(G2 · G4, 8.6) |
+    | `GET /api/auth/demo` | 데모 로그인(데모 모드 또는 `DEMO_LOGIN=1`) | - | 200 `Enabled` `{enabled}` | 404 | 로그인 화면이 데모 버튼을 보일지 정함. 키 없는 데모(G2, 7절 · 8.6)와 운영 포트폴리오 데모(`DEMO_MODE=0` + `DEMO_LOGIN=1`) |
+    | `POST /api/auth/demo-login` | 데모 로그인(데모 모드 또는 `DEMO_LOGIN=1`) | `DemoLogin` `{account: a \| b}` | 200 `UserId` + 세션 쿠키 | 404(계정 없음) · 422 | 평가자가 비밀번호 없이 데모 사용자 A · B로 들어가 격리를 봄(G2 · G4, 8.6) |
     | `GET /api/demo-questions` | 로그인 | - | 200 `list[DemoQuestion]` `[{id, kind, circuit, demo_id, target, question, conditions, resume: {answers, role} \| null}]` | 404(재생 모드 아님) · 503(기록 파일 · 분석 서비스 없음) | 키 없는 데모에서 화면이 기록한 질문을 데모 회로 · 대상별 버튼으로 보이고 같은 글자로 보냄(G2, 7절). 기록한 답 · 판정은 싣지 않음 |
     | `GET /api/projects/{id}/threads` | 로그인 | - | 200 `list[ThreadSummary]` `[{id, project_id, title, created_at, last_activity_at, latest_run_id, status}]` | 404 | 프로젝트의 사용자 대화를 다시 엶(G4 사용자별 thread) |
     | `POST /api/projects/{id}/threads` | 로그인 | 선택 쿼리 `circuit_version`(0 이상 정수) | 201 `Thread` | 404 · 422 | 새 대화 = 같은 UUID의 분석 thread(G4, 8.5 삭제 범위). `circuit_version`을 주면 그 프로젝트에 있는 회로 버전일 때만 그 버전에 고정한 빈 대화를 만들고, 없는 버전은 404입니다(과거 회로 버전의 부품 점검표에서 검토를 시작할 때 씀, 8.8) |
@@ -217,7 +217,7 @@ LLM이 아는 내용은 등급과 상관없이 판정 근거로 쓰지 않습니
 
     | 경로 | 인증 | 요청 모델 | 응답 모델 | 주요 오류 | 왜 필요한가 |
     |---|---|---|---|---|---|
-    | `GET /api/demo-circuits` | 로그인 · 데모 모드 | - | 200 `list[DemoCircuit]` `[{id, name, schematic}]` | 404(데모 모드 아님) | 넷리스트 없이 공개 데모 회로 5종으로 시작(2단계). 404이면 화면은 오류 안내 없이 업로드만 두고, 원본 회로도 창은 모든 프로젝트에 웹 검색을 보인다 |
+    | `GET /api/demo-circuits` | 로그인 · 데모 로그인(데모 모드 또는 `DEMO_LOGIN=1`) | - | 200 `list[DemoCircuit]` `[{id, name, schematic}]` | 404(데모 로그인 꺼짐) | 넷리스트 없이 공개 데모 회로 5종으로 시작(2단계). 404이면 화면은 오류 안내 없이 업로드만 두고, 원본 회로도 창은 모든 프로젝트에 웹 검색을 보인다 |
     | `GET /api/projects` | 로그인 | - | 200 `list[ProjectSummary]` `[{id, name, source_kind, demo_id, created_at, updated_at, circuit_version, has_circuit}]`(최근 수정 순) | | 내 프로젝트(회로) 목록(2단계). `circuit_version`은 빈 프로젝트 0, 데모 복제 · 업로드 1부터이고 `has_circuit`은 그 값이 0보다 큰지입니다(`Project` 응답에도 같은 칸). 사이드바가 회로 없는 프로젝트의 대화를 프로젝트 나무 밖 "대화"에 모읍니다(#31) |
     | `POST /api/projects` | 로그인(`demo_id`를 줄 때만 데모 모드) | `CreateProject` `{name, demo_id?}` + 선택 쿼리 `allow_duplicate` | 201 `Project`(`demo_id`를 주면 `connections` 포함, 생략하면 회로 없는 빈 프로젝트) | 404(데모 모드 아닌데 `demo_id`) · 409 `CONFLICT`(같은 사용자의 같은 이름이나 같은 회로) · 422 | 빈 프로젝트나 데모 회로 복제로 프로젝트를 만듭니다(2단계). 빈 프로젝트에는 `POST /api/projects/{id}/netlist`로 넷리스트를 올립니다 |
     | `POST /api/projects/upload` | 로그인 | multipart `file`(`.net` 또는 `.kicad_sch`, UTF-8, 5 MiB 이하) + `name`, 선택 쿼리 `allow_duplicate` | 201 `Project` | 400 형식 · 409 `CONFLICT`(같은 이름 또는 같은 파일 내용) · 413 크기 · 422(회로도를 읽지 못함 · 하위 시트) · 503(회로도 그림 서버) | KiCad 넷리스트를 올림(2단계, 1절 하는 일). 409의 `details.duplicates`는 최대 5개 `{id, name, matches: [name \| netlist]}`이고, `allow_duplicate=true`면 확인 없이 만듭니다. `.kicad_sch`는 렌더러가 넷리스트를 내보내 `.net`과 같은 정규화 · 409 · 생성 경로를 거치고 원문을 그 회로 버전에 저장합니다(8.10) |

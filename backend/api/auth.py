@@ -1,12 +1,12 @@
 """로그인 · 가입 · 데모 버튼 로그인 · 로그아웃 · 내 계정 HTTP 경계(`/api/auth/*`)와 숨긴 Google 가입 · 로그인 경로.
 
-- 경로: `POST /api/auth/login` · `POST /api/auth/signup`(가입 메일 요청) · `POST /api/auth/signup/confirm` · `POST /api/auth/password-reset` · `POST /api/auth/password-reset/confirm` · `GET /api/auth/demo` · `POST /api/auth/demo-login`(데모 두 경로만 `DEMO_MODE=1`에서 제공) ·
+- 경로: `POST /api/auth/login` · `POST /api/auth/signup`(가입 메일 요청) · `POST /api/auth/signup/confirm` · `POST /api/auth/password-reset` · `POST /api/auth/password-reset/confirm` · `GET /api/auth/demo` · `POST /api/auth/demo-login`(데모 두 경로는 `DEMO_MODE=1` 또는 `DEMO_LOGIN=1`에서만 제공) ·
   `GET /api/auth/me` · `POST /api/auth/logout`, `/docs`에 싣지 않는 `GET /api/auth/google/status|start|callback|pending|onboarding` · `POST /api/auth/google/signup|link`(Google 가입 · 로그인, 명시적 가입·비밀번호 재확인 연결).
 - 화면 쪽 짝: `frontend/src/api.ts`.
 하지 않는 일: 비밀번호 · 세션 · 잠금 · 가입 한도 · Google 신원 확인(`backend/auth.py`), 탈퇴(`backend/api/profile.py`),
   관리자 계정 관리(`backend/api/admin.py`), Uvicorn 접속 로그의 쿼리 지우기(`backend/logs.py`의 `hide_query`).
 출처: SPEC.md 4절 · 8.6절, docs/specs/login-auth.md, docs/specs/google-admin-login.md.
-읽는 환경변수: AUTH_ORIGIN(쿠키 Secure 여부 · Google 콜백 주소, 기본 http://localhost:8000), DEMO_MODE(기본 1),
+읽는 환경변수: AUTH_ORIGIN(쿠키 Secure 여부 · Google 콜백 주소, 기본 http://localhost:8000), DEMO_MODE(기본 1) · DEMO_LOGIN(데모 경로 여닫기, backend/auth.py `demo_login_enabled`),
   GOOGLE_AUTH_ENABLED · GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET(셋 다 있어야 Google 경로가 열림).
 """
 import os
@@ -300,14 +300,14 @@ def google_link(body: Login, request: Request, response: Response):
 
 
 def demo_mode() -> None:
-    """데모 로그인 경로만 DEMO_MODE=1에서 제공한다."""
-    if os.getenv("DEMO_MODE", "1") != "1":
+    """데모 로그인 경로와 데모 회로는 데모 로그인이 열렸을 때만(DEMO_MODE=1 또는 DEMO_LOGIN=1) 제공한다."""
+    if not auth.demo_login_enabled():
         raise HTTPException(status_code=404, detail="Not Found")
 
 
 @router.get("/demo", dependencies=[Depends(demo_mode)], response_model=Enabled)
 def demo_status():
-    """데모 모드면 로그인 화면이 데모 사용자 A · B 버튼을 보인다(로그인 필요 없음)."""
+    """데모 로그인이 열렸으면 로그인 화면이 데모 사용자 A · B 버튼을 보인다(로그인 필요 없음)."""
     return {"enabled": True}
 
 
@@ -320,8 +320,8 @@ class DemoLogin(BaseModel):
 
 @router.post("/demo-login", dependencies=[Depends(demo_mode)], response_model=UserId)
 def demo_login(body: DemoLogin, request: Request, response: Response):
-    """데모 모드의 데모 사용자 A · B(없으면 만든다)로 비밀번호 없이 로그인과 같은 세션 쿠키를 심고 {"user_id"}를 돌려준다."""
-    # [주의] 404 데모 모드 아님(데모 계정은 첫 로그인 때 만든다), 403 Origin, 422 a · b 밖의 값, 503 DB 사용 불가
+    """데모 사용자 A · B(없으면 만든다)로 비밀번호 없이 로그인과 같은 세션 쿠키를 심고 {"user_id"}를 돌려준다."""
+    # [주의] 404 데모 로그인 꺼짐(데모 계정은 첫 로그인 때 만든다), 403 Origin, 422 a · b 밖의 값, 503 DB 사용 불가
     auth.check_origin(request)
     try:
         result = auth.demo_session(body.account)
