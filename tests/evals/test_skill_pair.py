@@ -163,10 +163,10 @@ def test_raw_chat_and_embedding_share_budget_and_restore_defaults(monkeypatch):
     monkeypatch.setattr(llm, "_embedding_client", lambda: (Embedding(), "openrouter", "small"))
     budget = llm.EvaluationBudget(2, 1, 60, 0.000001, 0.000001)
     with llm.evaluation_limits(budget):
-        llm._openrouter_call("system", "user", nodes.Answer)
+        llm._api_call("system", "user", nodes.Answer)
         llm.embed_texts(["question"])
         with pytest.raises(llm.EvaluationLimitError):
-            llm._openrouter_call("system", "user", nodes.Answer)
+            llm._api_call("system", "user", nodes.Answer)
     assert calls == ["chat", "embed"]
     assert llm._evaluation_budget.get() is None
     budget.started -= 61
@@ -213,7 +213,7 @@ def test_actual_sdk_request_receives_evaluation_timeout(monkeypatch):
                            http_client=client, max_retries=0)
         monkeypatch.setattr(llm, "_chat_model", lambda *_: model)
         with llm.evaluation_limits(llm.EvaluationBudget(1, 1, 60, 0.000001, 0.000001)):
-            assert llm._openrouter_call("sys", "q", nodes.Answer).answer == "ok"
+            assert llm._api_call("sys", "q", nodes.Answer).answer == "ok"
     timeout, body = seen[0]
     assert all(value is not None and 0 < value <= 45 for value in timeout.values())
     assert body.get("max_completion_tokens", body.get("max_tokens")) == 1024
