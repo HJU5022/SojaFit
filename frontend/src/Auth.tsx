@@ -240,7 +240,11 @@ export function Auth({ path, onLogin }: { path: string; onLogin: () => Promise<v
                   ) : demo.data?.enabled ? (
                     <>
                       <h2>넷리스트 없이 먼저 살펴보세요.</h2>
-                      <p>공개 데모 회로와 기록된 질문으로 체험합니다.</p>
+                      {/* [왜] 데모 모드(기록 재생)와 DEMO_LOGIN(실제 답) 둘 다 맞는 문장만 쓴다. 공용 계정은 마지막 방문자가 나가면 지워진다(backend/api/auth.py reset_demo_account) */}
+                      <p>
+                        공개 데모 회로를 열고 바로 질문해 볼 수 있습니다. 여러 방문자가 함께 쓰는
+                        계정이라 기록은 남지 않습니다.
+                      </p>
                       <div className="demo-buttons">
                         {['a', 'b'].map((a) => (
                           <button
