@@ -1,5 +1,10 @@
 # jeongun 작업 기록
 
+## 2026-12-11 데모 계정 자동 초기화 · 데모 안내 문구
+- 결정(하정운, 12-11): 데모 계정 A · B는 두되, 마지막 방문자가 나가면(로그아웃 · 세션 만료) 기록을 지운다. 데모 계정으로 로그인했을 때만 안내 문구를 보인다.
+- 바꾼 것: `backend/auth.py` `unused_demo_user`(살아 있는 세션이 없는 데모 계정 id), `logout`이 지운 세션의 user_id를 돌려줌. `backend/api/auth.py` `reset_demo_account`가 데모 로그인 전 · 로그아웃 뒤에 탈퇴와 같은 `erase_account`로 지운다(계정 행까지, 다음 데모 로그인이 새로 만든다). 409 · 503이면 건너뛴다. 화면은 `frontend/src/App.tsx` 사이드바 아래 안내 한 줄, 데모 판별을 `demo-` 접두사에서 두 데모 이메일로 좁혔다.
+- 시험 [실측]: 백엔드 2881 통과 · 204 건너뜀(`test_schematic_render.py` 제외), 새 시험 6개는 코드 변경을 되돌리면 실패. DB 시험 `test_database_unused_demo_user_follows_live_sessions`는 로컬에 DB가 없어 건너뜀. 프런트 `tsc -b` 통과 · `npm test` 50 통과.
+
 ## 2026-12-11 운영 데모 버튼(DEMO_LOGIN)
 - 결정(하정운, 12-11): 운영 포트폴리오 데모는 실제 모드(`DEMO_MODE=0`)를 그대로 두고 데모 버튼만 연다. `DEMO_MODE=1`은 데모 버튼과 함께 Voyage 검색 · Exa 웹 근거 · Mouser 가격을 꺼서 쓰지 않는다.
 - 바꾼 것: `DEMO_LOGIN=1`이면 실제 모드에서도 데모 버튼 로그인(`GET /api/auth/demo` · `POST /api/auth/demo-login`)과 데모 회로(`GET /api/demo-circuits`, 데모 복제)가 열린다. 판단은 `backend/auth.py` `demo_login_enabled` 한 곳. 화면 코드는 그대로(주석만).

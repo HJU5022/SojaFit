@@ -48,7 +48,8 @@ function Shell({
   const [open, setOpen] = useState(false),
     [legal, setLegal] = useState<string | null>(null),
     [error, setError] = useState<Error | null>(null);
-  const demo = user.email.startsWith('demo-'),
+  // [주의] 데모 버튼 계정(backend/auth.py DEMO_ACCOUNTS)만. 'demo-'로 시작하는 일반 가입 이메일을 데모로 보지 않는다
+  const demo = /^demo-[ab]@example\.test$/.test(user.email),
     initial = (demo ? user.email[5] : user.email[0]).toUpperCase(),
     name = demo ? '데모 사용자 ' + initial : user.email;
   const params = new URLSearchParams(path.split('?')[1]),
@@ -108,6 +109,13 @@ function Shell({
         )}
         {/* [왜] Claude 앱처럼 맨 아래는 계정 줄 하나만 두고, 설정 · 관리 · 고지 · 문의 · 로그아웃은 위로 여는 계정 메뉴에 모은다(#43) */}
         <div className="sidebar-bottom">
+          {/* [왜] 데모 계정은 방문자가 같이 쓰고, 마지막 사람이 나가면 서버가 기록을 지운다(backend/api/auth.py reset_demo_account) */}
+          {demo && (
+            <p className="demo-notice" role="note">
+              데모 계정은 여러 방문자가 함께 씁니다. 로그아웃하거나 2시간 동안 사용하지 않으면 이
+              계정의 모든 기록이 지워집니다.
+            </p>
+          )}
           <RowMenu
             label={name + ' 계정 메뉴'}
             className="account-menu"

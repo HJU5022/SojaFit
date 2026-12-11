@@ -504,12 +504,30 @@ def account_email(user_id: int) -> str:
     return row[0]
 
 
-def logout(request: Request) -> None:
-    """요청 쿠키의 세션을 DB에서 지운다(쿠키가 없거나 너무 길면 무시)."""
+def logout(request: Request) -> int | None:
+    """요청 쿠키의 세션을 DB에서 지우고 그 세션의 user_id를 돌려준다(쿠키가 없거나 너무 길거나 세션이 없으면 None)."""
     token = request.cookies.get(COOKIE)
     if token and len(token) <= 128:
         with connection() as conn, conn.cursor() as cur:
-            cur.execute("DELETE FROM auth_sessions WHERE token_hash = %s", (session_token_hash(token),))
+            cur.execute("DELETE FROM auth_sessions WHERE token_hash = %s RETURNING user_id", (session_token_hash(token),))
+            row = cur.fetchone()
+            return row[0] if row else None
+    return None
+
+
+def unused_demo_user(*, account: str | None = None, user_id: int | None = None) -> int | None:
+    """아무도 쓰지 않는 데모 계정(A · B)의 user_id. 데모 계정이 아니거나 살아 있는 세션이 있으면 None.
+
+    [왜] 데모 계정은 방문자가 같이 쓰므로 마지막 사람이 나가면(로그아웃 · 세션 만료) 기록을 지운다(12-11 정운 결정).
+    살아 있는 세션은 current_user와 같은 기준(절대 8시간 · 유휴 2시간)이라 쓰는 중인 방문자의 기록은 지우지 않는다.
+    """
+    key, value = ("u.login_id=%s", DEMO_ACCOUNTS[account]) if account else ("u.id=%s", user_id)
+    query = (f"SELECT u.id FROM users u WHERE {key} AND u.login_id = ANY(%s) AND u.password_hash=%s AND u.role='user' "
+             "AND NOT EXISTS (SELECT 1 FROM auth_sessions s WHERE s.user_id=u.id AND s.expires_at > CURRENT_TIMESTAMP "
+             "AND s.last_seen_at > CURRENT_TIMESTAMP - INTERVAL '2 hours')")
+    with connection() as conn:
+        row = conn.execute(query, (value, list(DEMO_ACCOUNTS.values()), DEMO_PASSWORD_HASH)).fetchone()
+    return row[0] if row else None
 
 
 def _require_admin(conn, actor_id: int) -> None:

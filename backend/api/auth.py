@@ -3,6 +3,7 @@
 - 경로: `POST /api/auth/login` · `POST /api/auth/signup`(가입 메일 요청) · `POST /api/auth/signup/confirm` · `POST /api/auth/password-reset` · `POST /api/auth/password-reset/confirm` · `GET /api/auth/demo` · `POST /api/auth/demo-login`(데모 두 경로는 `DEMO_MODE=1` 또는 `DEMO_LOGIN=1`에서만 제공) ·
   `GET /api/auth/me` · `POST /api/auth/logout`, `/docs`에 싣지 않는 `GET /api/auth/google/status|start|callback|pending|onboarding` · `POST /api/auth/google/signup|link`(Google 가입 · 로그인, 명시적 가입·비밀번호 재확인 연결).
 - 화면 쪽 짝: `frontend/src/api.ts`.
+- 데모 계정 초기화: 아무도 쓰지 않는(살아 있는 세션이 없는) 데모 계정은 데모 로그인 · 로그아웃 때 기록을 모두 지운다(`reset_demo_account`).
 하지 않는 일: 비밀번호 · 세션 · 잠금 · 가입 한도 · Google 신원 확인(`backend/auth.py`), 탈퇴(`backend/api/profile.py`),
   관리자 계정 관리(`backend/api/admin.py`), Uvicorn 접속 로그의 쿼리 지우기(`backend/logs.py`의 `hide_query`).
 출처: SPEC.md 4절 · 8.6절, docs/specs/login-auth.md, docs/specs/google-admin-login.md.
@@ -11,6 +12,7 @@
 """
 import os
 import base64
+import logging
 import hashlib
 from html import escape
 from email.utils import parseaddr
@@ -27,6 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 from backend import auth
 
 router = APIRouter(prefix='/api/auth', tags=['auth'])
+LOGGER = logging.getLogger('backend.api.auth')
 GOOGLE_COOKIE = "sojafit_google_browser"
 GOOGLE_PENDING_COOKIE = "sojafit_google_pending"
 
@@ -324,6 +327,12 @@ def demo_login(body: DemoLogin, request: Request, response: Response):
     # [주의] 404 데모 로그인 꺼짐(데모 계정은 첫 로그인 때 만든다), 403 Origin, 422 a · b 밖의 값, 503 DB 사용 불가
     auth.check_origin(request)
     try:
+        idle = auth.unused_demo_user(account=body.account)
+    except psycopg.Error:
+        raise HTTPException(status_code=503, detail="로그인 서비스를 사용할 수 없습니다.") from None
+    if idle:
+        reset_demo_account(request, idle)  # [왜] 앞 방문자의 세션이 끝났으면(유휴 2시간 · 절대 8시간) 빈 계정으로 들어가게 지운다
+    try:
         result = auth.demo_session(body.account)
     except psycopg.Error:
         raise HTTPException(status_code=503, detail="로그인 서비스를 사용할 수 없습니다.") from None
@@ -345,6 +354,26 @@ def me(response: Response, user: tuple[int, str] = Depends(auth.current_user)):
 def logout(request: Request, response: Response):
     """DB 세션을 지우고 쿠키를 삭제한다(Origin이 다르면 403)."""
     auth.check_origin(request)
-    auth.logout(request)
+    user_id = auth.logout(request)
+    if user_id:
+        try:
+            idle = auth.unused_demo_user(user_id=user_id)
+        except psycopg.Error:
+            idle = None  # [왜] 데모 기록 지우기는 덤이다. 실패해도 로그아웃은 끝내고, 다음 데모 로그인이 다시 확인한다
+        if idle:
+            reset_demo_account(request, idle)
     response.delete_cookie(auth.COOKIE, path="/")
     return {"ok": True}
+
+
+def reset_demo_account(request: Request, user_id: int) -> None:
+    """아무도 쓰지 않는 데모 계정의 기록을 탈퇴와 같은 길(backend/api/profile.py `erase_account`)로 모두 지운다.
+
+    계정 행까지 지우므로 다음 데모 로그인이 빈 계정을 새로 만든다(`auth.demo_session`).
+    [주의] 분석이 진행 중이면(409) · 저장소 장애(503)면 지우지 않고 넘어간다. 다음 로그인 · 로그아웃이 다시 확인한다.
+    """
+    from backend.api.profile import erase_account  # [왜] profile 라우터가 이 모듈보다 늦게 등록된다. 쓰는 때에만 불러온다
+    try:
+        erase_account(request, user_id)
+    except HTTPException as error:
+        LOGGER.warning("demo_reset_skipped", extra={"status": error.status_code})

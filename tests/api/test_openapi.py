@@ -157,7 +157,7 @@ CASES = [
     ('post', '/api/auth/login', {'email': 'user@example.com', 'password': 'x'}, {'authenticate': lambda *a: ('t', 7)}, None, USER_ID),
     ('post', '/api/auth/signup', {'email': 'user@example.com'}, {'email.request_email': lambda *a: None}, None, OK),
     ('get', '/api/auth/demo', None, {}, None, ENABLED),
-    ('post', '/api/auth/demo-login', {'account': 'a'}, {'demo_session': lambda *a: ('t', 7)}, None, USER_ID),
+    ('post', '/api/auth/demo-login', {'account': 'a'}, {'demo_session': lambda *a: ('t', 7), 'unused_demo_user': lambda **k: None}, None, USER_ID),
     ('get', '/api/auth/me', None, {'account_email': lambda uid: 'user@example.test'}, None, {'user_id', 'role', 'email'}),
     ('post', '/api/auth/logout', None, {'logout': lambda *a: None}, None, OK),
     ('patch', '/api/admin/users/8', {'is_active': False}, {'admin_set_active': lambda *a: None}, None, OK),
