@@ -457,7 +457,10 @@ def demo_session(account: str) -> tuple[str, int] | None:
         user = conn.execute(find, args).fetchone()
         if not user:
             # [왜] 없을 때만 넣는다(DO NOTHING은 id 번호만 소모). 동시 첫 로그인이 겹쳐도 login_id UNIQUE로 한 행만 남고, 다시 찾는다
-            conn.execute("INSERT INTO users (login_id, password_hash, role) VALUES (%s, %s, 'user') ON CONFLICT (login_id) DO NOTHING", args[:2])
+            # [왜] 운영 DB의 전환 제약(db/manual/email_signup_cutover.sql)은 새 행마다 email_verified_at을 요구한다. 없으면 CheckViolation(503).
+            #      데모 주소는 서버가 정한 값이고 메일 흐름(재설정은 scrypt 해시만)에 들지 않으므로 다른 가입 경로처럼 생성 시각을 넣는다
+            conn.execute("INSERT INTO users (login_id, password_hash, role, email_verified_at) VALUES (%s, %s, 'user', CURRENT_TIMESTAMP) "
+                         "ON CONFLICT (login_id) DO NOTHING", args[:2])
             user = conn.execute(find, args).fetchone()
         if not user:
             return None
