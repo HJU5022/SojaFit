@@ -7,7 +7,10 @@
 - 공용 계정이라 생기는 일: 방문자가 A · B를 같이 써서 프로젝트 · 대화 · 사용자 사실 기억이 공유된다. 탈퇴하면 그 계정 기록과 사용자 하루 사용량이 지워지고 다음 데모 로그인이 계정을 새로 만든다. 그래서 비용 상한은 지워지지 않는 서비스 전체 하루 토큰 상한(`ANALYSIS_SERVICE_DAILY_TOKENS`)이 맡는다.
 - 시험 [실측]: `tests/api/test_auth.py` · `test_projects.py` · `test_openapi.py` 177 통과 · 28 건너뜀(DB 시험). 새 시험 2개와 고친 시험 1개는 코드 변경을 되돌리면 실패한다.
 - 배포 [실측]: `aed1d138` 무트래픽 판에서 데모 로그인이 매번 503. 운영 DB의 전환 제약 `users_email_signup_cutover`(`db/manual/email_signup_cutover.sql`)가 새 사용자 행에 `email_verified_at`을 요구하는데 데모 계정 생성만 그 칸을 비웠다. `51d65ccc`에서 다른 가입 경로처럼 생성 시각을 넣었다(DB 시험 `test_cutover_preserves_legacy_and_blocks_old_revision_signup`에 데모 로그인 추가, 로컬에는 DB가 없어 건너뜀). 판 `sojafit-api-pre-51d65ccc-1211`(태그 `demo-login`) 100%, 환경변수 `DEMO_LOGIN=1` · `ANALYSIS_SERVICE_DAILY_TOKENS=5000000`. 데모 A · B 로그인 200, 데모 회로 15개.
-- 남은 문제: 데모 A로 질문 1개를 하자 Supervisor의 LLM 호출이 공급자 오류로 끝나 "지금은 자료를 확인할 수 없어요"로 거절됐다(LLM 경로는 이 변경과 무관). OpenRouter 잔액 · 키 한도 확인 필요.
+- 남은 문제(아래 줄로 해결): 데모 A로 질문 1개를 하자 Supervisor의 LLM 호출이 공급자 오류로 끝나 "지금은 자료를 확인할 수 없어요"로 거절됐다(LLM 경로는 이 변경과 무관). OpenRouter 잔액 · 키 한도 확인 필요.
+- 공급자 바꾸기(하정운 결정, 12-11): 운영도 OpenRouter 대신 정운의 Anthropic API 키(Max 요금제 월 API 크레딧)로 부른다. `agent-upgrade`의 `7279bb43` · `dd967206`만 옮겼다(`874e8a6a` · `774819b0`, 문서 충돌은 운영 쪽을 두고 SPEC에 공급자 줄만 더함). 이름이 바뀐 `_api_call`에 맞춰 `tests/evals/test_skill_pair.py`를 고쳤다(`27a9c172`). OpenRouter 호출이 왜 실패했는지(오류 코드)는 확인하지 않았다.
+- 시험 [실측]: `tests/projects/test_schematic_render.py`(이 작업 사본에 프런트 의존성이 없어 실패)를 빼고 2875 통과 · 203 건너뜀.
+- 배포 [실측]: 보관함 `ANTHROPIC_API_KEY`(정운이 넣음) · 환경변수 `LLM_PROVIDER=anthropic`으로 판 `sojafit-api-pre-27a9c172-1211`(태그 `claude-key`). 무트래픽 판에서 데모 B로 "1N5819 최대 역전압" 답 완료(인용 포함), 코퍼스 밖 AMS1117은 의도대로 "자료를 찾지 못했어요" + 미검증 웹 참고. 접속 100% 뒤 운영 주소 브라우저에서 데모 A로 같은 질문 답 완료(6.0초). 데모 회로 ATtiny85 dev board 복제 → "D1 대신 쓸 부품" → 회로 값 되묻기 → 후보 4개 승인 판정까지 완료. 되돌릴 판은 `sojafit-api-pre-51d65ccc-1211`(OpenRouter 판이라 답은 다시 실패한다).
 
 ## 2026-11-17 PR #160 배포 · 배포 리비전 측정(2단계) · 레포 정리(3단계)
 - PR #160 배포 [실측]: 병합 `2030f846`(19:21:37). `ef0138b2`를 `git archive`로 풀어 무트래픽 빌드(19:19:00 ~ 19:27), 점검 통과 뒤 19:27:49 ~ 19:27:57 `sojafit-api-pre-ef0138b2-1117` 100%. `origin/main`과 트리 같음(`be9d1e31`). 운영 주소 점검 통과, 화면 묶음 `index-CbemLx1L.js`. 운영에서 D2 연결 그림(dagre)이 보이는 것을 확인했다. "원본 회로도를 보여 드릴 수 없어요" 문구와 첨부 단추는 외부 검색이 1분 넘게 "찾는 중"이라 보지 못했다.
