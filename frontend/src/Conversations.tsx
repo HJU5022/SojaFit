@@ -306,7 +306,7 @@ export function NewConversation() {
   const questionRef = useRef('');
   // [왜] 새 대화 업로드(POST /api/projects/upload)는 .net · .kicad_sch만 받는다. 작업대 첨부는 .txt도 받는다
   const attach = useNetlistAttach('.net,.kicad_sch', setAttachment);
-  // [주의] 운영(DEMO_MODE=0)은 /demo-circuits가 404라 데모 회로 목록이 보이지 않는다. 로컬 데모(DEMO_MODE=1)에서만 보인다
+  // [주의] 데모 로그인이 꺼진 실제 모드(DEMO_MODE=0, DEMO_LOGIN 없음)는 /demo-circuits가 404라 데모 회로 목록이 보이지 않는다
   const demos = useResource<Demo[]>('/demo-circuits');
   /** 데모 회로로 프로젝트를 만들고 그 작업대를 연다. 질문은 보내지 않는다(작업대에서 고른다). */
   async function startDemo(demo: Demo) {

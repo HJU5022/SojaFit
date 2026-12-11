@@ -822,6 +822,123 @@ def test_demo_login_routes_do_not_exist_outside_demo_mode(monkeypatch):
         assert client.post("/api/auth/demo-login", headers={"origin": "http://testserver"}, json=body).status_code == 422
 
 
+def test_demo_login_flag_opens_demo_routes_in_real_mode(monkeypatch):
+    """실제 모드(DEMO_MODE=0)에서도 DEMO_LOGIN=1이면 데모 버튼 경로가 열리고, 0 · 빈 값이면 닫힌 그대로다(운영 포트폴리오 데모, 12-11)."""
+    monkeypatch.setenv("DEMO_MODE", "0")
+    monkeypatch.setenv("AUTH_ORIGIN", "http://testserver")
+    monkeypatch.setenv("AUTH_SECRET", "test-only-secret-32-bytes-minimum")
+    monkeypatch.setattr(auth, "demo_session", lambda account: ("synthetic-token", 7))
+    monkeypatch.setattr(auth, "unused_demo_user", lambda **key: None)  # 데모 초기화 확인은 아래 시험들이 본다
+    client = TestClient(app)
+    for flag in ("0", ""):
+        monkeypatch.setenv("DEMO_LOGIN", flag)
+        assert not auth.demo_login_enabled() and client.get("/api/auth/demo").status_code == 404
+    monkeypatch.setenv("DEMO_LOGIN", "1")
+    assert auth.demo_login_enabled() and client.get("/api/auth/demo").json() == {"enabled": True}
+    response = client.post("/api/auth/demo-login", headers={"origin": "http://testserver"}, json={"account": "a"})
+    assert response.status_code == 200 and response.json() == {"user_id": 7} and auth.COOKIE in response.cookies
+    assert client.post("/api/auth/demo-login", json={"account": "a"}).status_code == 403  # Origin 검사는 그대로
+
+
+def test_demo_session_skips_database_when_demo_login_is_off(monkeypatch):
+    """데모 로그인이 꺼져 있으면 demo_session은 DB에 닿지 않고 None이다(계정을 만들지 않음)."""
+    monkeypatch.setenv("DEMO_MODE", "0")
+    monkeypatch.delenv("DEMO_LOGIN", raising=False)
+    monkeypatch.setattr(auth, "connection", lambda: pytest.fail("demo login must not touch the database when off"))
+    assert auth.demo_session("a") is None
+
+
+def _demo_reset_env(monkeypatch, *, unused, erase_error=None):
+    """데모 초기화 시험 공통: DB 대신 가짜 함수를 넣고 지우기 호출을 모은다."""
+    from backend.api import profile
+
+    monkeypatch.setenv("DEMO_MODE", "0")
+    monkeypatch.setenv("DEMO_LOGIN", "1")
+    monkeypatch.setenv("AUTH_ORIGIN", "http://testserver")
+    monkeypatch.setenv("AUTH_SECRET", "test-only-secret-32-bytes-minimum")
+    asked, erased = [], []
+    monkeypatch.setattr(auth, "unused_demo_user", lambda **key: asked.append(key) or unused)
+    monkeypatch.setattr(auth, "demo_session", lambda account: ("synthetic-token", 8))
+    monkeypatch.setattr(auth, "logout", lambda request: 7)
+
+    def erase(request, user_id):
+        erased.append(user_id)
+        if erase_error:
+            raise erase_error
+    monkeypatch.setattr(profile, "erase_account", erase)
+    return TestClient(app), asked, erased
+
+
+@pytest.mark.parametrize("unused, expected", [(7, [7]), (None, [])])
+def test_demo_login_resets_only_an_unused_demo_account(monkeypatch, unused, expected):
+    """데모 로그인은 아무도 쓰지 않는 데모 계정이면 기록을 지운 뒤 들어가고, 누가 쓰는 중이면 그대로 들어간다(12-11)."""
+    client, asked, erased = _demo_reset_env(monkeypatch, unused=unused)
+    response = client.post("/api/auth/demo-login", headers={"origin": "http://testserver"}, json={"account": "b"})
+    assert response.status_code == 200 and response.json() == {"user_id": 8}
+    assert asked == [{"account": "b"}] and erased == expected
+
+
+@pytest.mark.parametrize("unused, expected", [(7, [7]), (None, [])])
+def test_logout_resets_a_demo_account_when_last_visitor_leaves(monkeypatch, unused, expected):
+    """로그아웃한 세션이 데모 계정의 마지막 세션이면 기록을 지우고, 아니면(다른 방문자 · 일반 계정) 지우지 않는다."""
+    client, asked, erased = _demo_reset_env(monkeypatch, unused=unused)
+    response = client.post("/api/auth/logout", headers={"origin": "http://testserver"})
+    assert response.status_code == 200 and response.json() == {"ok": True}
+    assert asked == [{"user_id": 7}] and erased == expected
+
+
+def test_demo_reset_failure_does_not_block_login_or_logout(monkeypatch):
+    """분석 중(409) 등으로 지우지 못해도 데모 로그인 · 로그아웃은 끝난다(다음 번에 다시 확인)."""
+    client, _, erased = _demo_reset_env(monkeypatch, unused=7, erase_error=HTTPException(409, "busy"))
+    headers = {"origin": "http://testserver"}
+    assert client.post("/api/auth/demo-login", headers=headers, json={"account": "a"}).status_code == 200
+    assert client.post("/api/auth/logout", headers=headers).status_code == 200
+    assert erased == [7, 7]
+
+
+def test_logout_survives_database_error_in_demo_check(monkeypatch):
+    """데모 확인 중 DB 오류가 나도 로그아웃은 200이고 지우기는 부르지 않는다."""
+    import psycopg
+
+    client, _, erased = _demo_reset_env(monkeypatch, unused=None)
+
+    def broken(**key):
+        raise psycopg.OperationalError("down")
+    monkeypatch.setattr(auth, "unused_demo_user", broken)
+    assert client.post("/api/auth/logout", headers={"origin": "http://testserver"}).status_code == 200
+    assert erased == []
+
+
+def test_database_unused_demo_user_follows_live_sessions(monkeypatch):
+    """살아 있는 세션이 있으면 None, 로그아웃 · 유휴 2시간이 지나면 그 데모 계정 id. 일반 계정은 늘 None."""
+    import os
+
+    import psycopg
+
+    database_url = os.environ.get("TEST_AUTH_DATABASE_URL")
+    if not database_url:
+        pytest.skip("requires an isolated authentication test database")
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    monkeypatch.setenv("DEMO_MODE", "1")
+    emails = list(auth.DEMO_ACCOUNTS.values())
+    with psycopg.connect(database_url) as conn:
+        conn.execute("DELETE FROM users WHERE login_id = ANY(%s)", (emails,))
+    try:
+        token, user_id = auth.demo_session("a")
+        assert auth.unused_demo_user(account="a") is None and auth.unused_demo_user(user_id=user_id) is None
+        with psycopg.connect(database_url) as conn:
+            conn.execute("UPDATE auth_sessions SET last_seen_at = CURRENT_TIMESTAMP - INTERVAL '3 hours' WHERE user_id=%s", (user_id,))
+        assert auth.unused_demo_user(account="a") == user_id  # 유휴 2시간이 지난 세션은 쓰는 중으로 보지 않는다
+        assert auth.unused_demo_user(account="b") is None  # 아직 없는 계정
+        with psycopg.connect(database_url) as conn:
+            other = conn.execute("INSERT INTO users(login_id,password_hash,role,email_verified_at) VALUES "
+                                 "('not-demo@example.test','x','user',CURRENT_TIMESTAMP) RETURNING id").fetchone()[0]
+        assert auth.unused_demo_user(user_id=other) is None  # 일반 계정은 지우는 대상이 아니다
+    finally:
+        with psycopg.connect(database_url) as conn:
+            conn.execute("DELETE FROM users WHERE login_id = ANY(%s)", (emails + ["not-demo@example.test"],))
+
+
 def test_database_demo_buttons_create_and_log_into_separate_users_only(monkeypatch):
     """버튼 로그인은 첫 로그인 때 만든 데모 계정 A · B(서로 다른 일반 사용자)에만 세션을 주고, 비밀번호 로그인은 늘 실패하며, 다른 계정에는 닿지 않는다."""
     import hashlib

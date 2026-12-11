@@ -15,7 +15,7 @@ export function NewProject({
   onCreated: (p: Project) => void;
 }) {
   const demos = useResource<Demo[]>('/demo-circuits');
-  // [왜] 운영(DEMO_MODE=0)은 /demo-circuits가 404다. 그때는 데모 탭을 숨기고 업로드로 시작한다
+  // [왜] 데모 로그인이 꺼진 실제 모드(DEMO_MODE=0, DEMO_LOGIN 없음)는 /demo-circuits가 404다. 그때는 데모 탭을 숨기고 업로드로 시작한다
   const noDemo = demos.error instanceof ApiError && demos.error.status === 404;
   const [chosen, setMode] = useState<'demo' | 'upload' | 'empty'>('demo'),
     [name, setName] = useState(''),

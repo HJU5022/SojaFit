@@ -191,12 +191,15 @@ def test_chat_netlist_accepts_more_than_json_limit(upload_boundary):
 
 
 def test_demo_catalog_follows_demo_mode(client, monkeypatch):
-    """데모 회로 목록도 데모 모드에서만 있다(생성과 같은 규칙). 로그인은 모드와 무관하게 먼저 확인한다."""
+    """데모 회로 목록도 데모 로그인이 열렸을 때만 있다(데모 모드 또는 DEMO_LOGIN=1, 생성과 같은 규칙). 로그인은 모드와 무관하게 먼저 확인한다."""
     monkeypatch.setenv("DEMO_MODE", "0")
     assert client.get("/api/demo-circuits").status_code == 401
     app.dependency_overrides[auth.current_user_id] = lambda: 1
     assert client.get("/api/demo-circuits").status_code == 404
     monkeypatch.setenv("DEMO_MODE", "1")
+    assert len(client.get("/api/demo-circuits").json()) == 15
+    monkeypatch.setenv("DEMO_MODE", "0")
+    monkeypatch.setenv("DEMO_LOGIN", "1")  # 실제 모드의 데모 버튼(운영 포트폴리오 데모)도 데모 회로를 연다
     assert len(client.get("/api/demo-circuits").json()) == 15
 
 

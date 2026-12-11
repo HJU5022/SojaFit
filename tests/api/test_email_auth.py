@@ -71,6 +71,8 @@ def test_cutover_preserves_legacy_and_blocks_old_revision_signup(email_db):
         assert client.post('/api/auth/login', json={'email': 'old@example.test', 'password': 'legacy-8'}, headers=ORIGIN).status_code == 200
         assert client.post('/api/auth/signup', json={'email': 'verified@example.test'}, headers=ORIGIN).status_code == 200
         assert client.post('/api/auth/signup/confirm', json={'token': sent[-1][2], 'password': PASSWORD}, headers=ORIGIN).status_code == 200
+        # 데모 버튼의 첫 로그인(계정 생성)도 전환 제약을 통과한다(12-11 운영 503 재발 방지)
+        assert client.post('/api/auth/demo-login', json={'account': 'a'}, headers=ORIGIN).status_code == 200
     finally:
         with psycopg.connect(url) as conn:
             conn.execute('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_email_signup_cutover')

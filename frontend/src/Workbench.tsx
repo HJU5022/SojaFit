@@ -399,7 +399,7 @@ function CircuitRequest({
   onAttach: () => void;
 }) {
   const projects = useResource<Project[]>('/projects'),
-    demos = useResource<Demo[]>('/demo-circuits'); // [주의] 운영(DEMO_MODE=0)은 404라 데모 회로만 빠진다
+    demos = useResource<Demo[]>('/demo-circuits'); // [주의] 데모 로그인이 꺼진 실제 모드는 404라 데모 회로만 빠진다
   const [busy, setBusy] = useState(false),
     [error, setError] = useState<Error | null>(null);
   const circuits = (projects.data ?? [])
